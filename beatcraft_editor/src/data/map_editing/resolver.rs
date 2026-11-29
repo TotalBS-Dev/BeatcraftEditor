@@ -6,8 +6,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use beatmap_core::RuntimeData;
 use beatmap_core::tracks_rs::animation::track::{PathPropertiesMap, Track};
-use beatmap_core::tracks_rs::animation::tracks_holder::TracksHolder;
-use beatmap_core::tracks_rs::point_definition::base_point_definition::BasePointDefinition;
 
 #[derive(Clone, Debug, Default)]
 pub struct LoopTracker<'l> {

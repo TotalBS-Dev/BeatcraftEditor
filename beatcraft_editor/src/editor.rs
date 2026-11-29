@@ -6,7 +6,7 @@ use std::thread::panicking;
 use std::{fs, mem};
 
 use eframe::glow::{self, Context, HasContext};
-use egui::{Id, Key, Response};
+use egui::{Id, Response};
 use glam::{IVec3, Mat4, Quat, Vec2, Vec3, Vec4};
 use indexmap::IndexMap;
 use keybinds::KeySeq;
@@ -33,12 +33,12 @@ use crate::light_mesh::{
     LightMeshSnapshot,
 };
 use crate::render::{GpuMesh, InstanceData, LIGHT_COLORS, Renderer};
-use crate::{editor, load_app_data, save_app_data, ContextScrollExt, RefDuper, DB_AUDIO, DB_LOGIC, DB_MAIN, DB_RENDER};
+use crate::{load_app_data, save_app_data, ContextScrollExt, RefDuper, DB_AUDIO, DB_LOGIC, DB_MAIN, DB_RENDER};
 #[cfg(feature = "mapper")]
 use beatcraft_audiolib::{AudioSystem, NativeOpenAL};
 use beatmap_core::RuntimeData;
 use beatmap_core::beatmap::{BombNote, ChainNote, ColorNote, ObjectType, Obstacle};
-use bs_mapping_data::{AudioDataFile, InfoFile};
+use bs_mapping_data::AudioDataFile;
 use crate::beatmap::data::info::Info;
 
 #[derive(Copy, Clone)]

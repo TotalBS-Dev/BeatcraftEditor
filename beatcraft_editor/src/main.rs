@@ -12,7 +12,7 @@ use clap::Parser;
 use eframe::glow::{self, HasContext};
 use egui::{Align2, Color32, Context, Id, ImageSource, Layout, RawInput, ScrollArea, Ui};
 #[cfg(feature = "mesh-editor")]
-use egui::{Frame, Sense};
+use egui::Frame;
 use fluent_templates::LanguageIdentifier;
 #[cfg(feature = "mesh-editor")]
 use indexmap::IndexMap;

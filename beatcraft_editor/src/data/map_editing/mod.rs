@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::str::FromStr;
 use std::sync::Arc;
 use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -6,9 +7,17 @@ use beatcraft_audiolib::{Audio, NativeOpenAL};
 use crate::DB_DATA;
 use beatmap_core::beatmap::{BombNote, ChainNote, ChainNoteLinkData, ColorNote, CutDirectionExt, NoteColor, ObjectColor, Obstacle, RawNoteColor};
 use beatmap_core::{BeatmapController, RuntimeData, TimeUnit};
-use beatmap_core::tracks_rs::animation::events::EventData;
+use beatmap_core::tracks_rs::animation::events::{EventData, EventType};
+use beatmap_core::tracks_rs::animation::track::{PathPropertyHandle, PropertyNames, ValuePropertyHandle};
+use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
+use beatmap_core::tracks_rs::point_definition::base_point_definition::BasePointDefinition;
+use beatmap_core::tracks_rs::prelude::Functions;
+use beatmap_core::tracks_rs::time_types::{BpmTime, SongTime};
 use bs_mapping_data::v2::{self, ObstacleV2Type, V2Note};
 use bs_mapping_data::{BeatmapFile, BpmRegion, CutDirection};
+use bs_mapping_data::animation::{Animation, CustomEvent};
+use bs_mapping_data::animation_v2::{AnimateTrackDataV2, AssignPathAnimationDataV2, CustomEventDataV2, CustomEventV2};
+use bs_mapping_data::animation_v3::{AnimateTrackDataV3, AssignPathAnimationDataV3, CustomEventDataV3, CustomEventV3};
 use object_data::{ArcData, BombData, ChainData, NoteData, ObjectSource, ObstacleData, ObstacleTextData, Template, TemplatePlacement};
 use resolver::{ResolveError, Value};
 use crate::beatmap::{BeatmapProjectDiff};
@@ -35,7 +44,7 @@ pub struct EditingData {
     pub values: HashMap<String, Value>,
     pub templates: HashMap<String, Template>,
     pub point_definitions: Option<ahash::HashMap<String, serde_json::Value>>,
-    pub custom_events: Option<Vec<serde_json::Value>>,
+    pub custom_events: Option<Vec<CustomEvent>>,
     pub runtime_data: RuntimeData,
 }
 
@@ -52,6 +61,16 @@ pub enum CanonicalizationError {
     ResolveError(#[from] ResolveError),
     #[error("Template not found: {0}")]
     InvalidTemplate(String),
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum EventLoadError {
+    #[error(transparent)]
+    ResolveError(#[from] ResolveError),
+    #[error("Incorrect event type")]
+    IncorrectType,
+    #[error(transparent)]
+    ParsingError(#[from] serde_json::Error),
 }
 
 impl EditingData {
@@ -90,8 +109,8 @@ impl EditingData {
                         }
                         point_definitions = Some(defs);
                     }
-                    if let Some(events) = custom.custom_events.as_ref() {
-                        custom_events = Some(events.clone());
+                    if !custom.custom_events.is_empty() {
+                        custom_events = Some(custom.custom_events.iter().map(|x| x.clone().into()).collect());
                     }
                 }
                 let mut rotations = Vec::new();
@@ -195,6 +214,9 @@ impl EditingData {
                             );
                         }
                         point_definitions = Some(out);
+                    }
+                    if !custom.custom_events.is_empty() {
+                        custom_events = Some(custom.custom_events.iter().map(|x| x.clone().into()).collect());
                     }
                 }
                 let mut rotations = Vec::new();
@@ -662,18 +684,14 @@ impl EditingData {
         Self::check_window_snaps(&mut color_notes);
 
         if let Some(events) = self.custom_events.as_ref() {
-            for event in events.iter() {
-                if let Ok(event) = EventData::deserialize(
-                    event,
-                    runtime_data.bpm,
-                    &mut runtime_data.tracks_holder,
-                    &mut runtime_data.base_provider_context,
-                    point_definitions
-                ) {
-                    for event in event {
-                        runtime_data.timeline_coroutine_manager.add_event(runtime_data.bpm, event);
-                    }
+            'events: for event in events.iter() {
+                match Self::try_build_tracks_event(event, &mut runtime_data, point_definitions) {
+                    Ok(()) => continue 'events,
+                    Err(EventLoadError::IncorrectType) => {},
+                    Err(EventLoadError::ParsingError(_)) => continue 'events,
+                    Err(EventLoadError::ResolveError(e)) => return Err(e.into())
                 }
+
             }
         }
 
@@ -685,6 +703,194 @@ impl EditingData {
             chain_notes,
             arcs,
         })
+    }
+
+    fn try_build_tracks_event(
+        event: &CustomEvent,
+        runtime_data: &mut RuntimeData,
+        point_definitions: &ahash::HashMap<String, serde_json::Value>,
+    ) -> Result<(), EventLoadError> {
+        let (
+            beat,
+            tracks,
+            duration,
+            easing,
+            repeat,
+            points,
+            is_path,
+        ) = match event {
+            CustomEvent::V2(
+                CustomEventV2 {
+                    beat,
+                    event: CustomEventDataV2::AnimateTrack(
+                        AnimateTrackDataV2 {
+                            track,
+                            duration,
+                            easing,
+                            repeat,
+                            properties
+                        }
+                    )
+                }
+            ) => {
+                (
+                    *beat,
+                    track,
+                    *duration,
+                    *easing,
+                    Some(*repeat),
+                    Animation::V2(properties.clone()),
+                    false,
+                )
+            }
+            CustomEvent::V2(
+                CustomEventV2 {
+                    beat,
+                    event: CustomEventDataV2::AssignPathAnimation(
+                        AssignPathAnimationDataV2 {
+                            track,
+                            duration,
+                            easing,
+                            properties
+                        }
+                    )
+                }
+            ) => {
+                (
+                    *beat,
+                    track,
+                    *duration,
+                    *easing,
+                    None,
+                    Animation::V2(properties.clone()),
+                    true,
+                )
+            }
+            CustomEvent::V3(
+                CustomEventV3 {
+                    beat,
+                    event: CustomEventDataV3::AnimateTrack(
+                        AnimateTrackDataV3 {
+                            track,
+                            duration,
+                            easing,
+                            repeat,
+                            properties
+                        }
+                    )
+                }
+            ) => {
+                (
+                    *beat,
+                    track,
+                    *duration,
+                    *easing,
+                    Some(*repeat),
+                    Animation::V3(properties.clone()),
+                    false,
+                )
+            }
+            CustomEvent::V3(
+                CustomEventV3 {
+                    beat,
+                    event: CustomEventDataV3::AssignPathAnimation(
+                        AssignPathAnimationDataV3 {
+                            track,
+                            duration,
+                            easing,
+                            properties
+                        }
+                    )
+                }
+            ) => {
+                (
+                    *beat,
+                    track,
+                    *duration,
+                    *easing,
+                    None,
+                    Animation::V3(properties.clone()),
+                    true,
+                )
+            }
+            _ => {
+                return Err(EventLoadError::IncorrectType);
+            },
+        };
+        let second = runtime_data.beat_to_seconds(beat.unwrap_or(0.));
+        let easing = Functions::from_str(easing.data_name()).unwrap();
+
+        fn known_type(name: &str) -> Option<WrapBaseValueType> {
+            match PropertyNames::from_str(name) {
+                Ok(
+                    PropertyNames::Position
+                    | PropertyNames::OffsetPosition
+                    | PropertyNames::Scale
+                    | PropertyNames::LocalPosition
+                    | PropertyNames::DefinitePosition,
+                ) => Some(WrapBaseValueType::Vec3),
+                Ok(
+                    PropertyNames::Rotation
+                    | PropertyNames::OffsetRotation
+                    | PropertyNames::LocalRotation,
+                ) => Some(WrapBaseValueType::Quat),
+                Ok(
+                    PropertyNames::Dissolve | PropertyNames::DissolveArrow | PropertyNames::Cuttable,
+                ) => Some(WrapBaseValueType::Float),
+                Ok(PropertyNames::Color) => Some(WrapBaseValueType::Vec4),
+                _ => None,
+            }
+        }
+
+        for track in tracks {
+            let Some(track_key) = runtime_data.tracks_holder
+                .get_track_key(track) else {
+                tracing::error!(target: DB_DATA, ?track, "Track not found");
+                return Err(EventLoadError::ResolveError(ResolveError::MissingValue(format!("track: {track}"))));
+            };
+            let track = runtime_data.tracks_holder
+                .get_track(track_key)
+                .unwrap();
+            for (name, property) in points.iter_properties() {
+                let existing = if is_path {
+                    track.path_properties.get(name).map(|p| p.get_type())
+                } else {
+                    track.properties.get(name).map(|p| p.get_type())
+                }.filter(|ty| *ty != WrapBaseValueType::Unknown);
+
+                let point = serde_json::from_str(&serde_json::to_string(property).unwrap()).unwrap();
+                let point_data = match BasePointDefinition::deserialize(
+                    point,
+                    existing.or_else(|| known_type(name)),
+                    &mut runtime_data.base_provider_context,
+                    point_definitions,
+                ){
+                    Ok(p) => p,
+                    Err(e) => {
+                        tracing::error!(target: DB_DATA, ?e, "Error parsing Custom Event");
+                        return Err(EventLoadError::ParsingError(e));
+                    }
+                };
+                let prop = if is_path {
+                    EventType::AssignPathAnimation(PathPropertyHandle::new(name))
+                } else {
+                    EventType::AnimateTrack(ValuePropertyHandle::new(name))
+                };
+                runtime_data.timeline_coroutine_manager.add_event(
+                    runtime_data.bpm(TimeUnit::Seconds(second)),
+                    EventData {
+                        raw_duration: BpmTime(duration as f64),
+                        easing,
+                        repeat: repeat.unwrap_or_default(),
+                        start_song_time: SongTime(second as f64),
+                        property: prop,
+                        track_key,
+                        point_data,
+                    }
+                );
+            }
+        }
+        Ok(())
     }
 
     fn check_window_snaps(color_notes: &mut [ColorNote<ObjectSource>]) {
