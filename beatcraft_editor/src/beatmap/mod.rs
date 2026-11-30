@@ -37,6 +37,7 @@ use crate::widgets::math_values::MathDragValue;
 use beatmap_core::BeatmapController;
 use beatmap_core::beatmap::{ArrowType, GameObject, ObjectType};
 use beatmap_core::math::HitBox;
+use beatmap_core::paths::Now;
 use beatmap_core::tracks_rs::time_types::SongTime;
 
 pub mod data;
@@ -2818,6 +2819,7 @@ fn draw_map_gl(
     let beatmap = &s.render.renderer.beatmap;
     let beat = beatmap.beat();
     let second = controller.runtime_data.beat_to_seconds(beat);
+    let now = Now { beat, second };
 
     let mut note_sel_filter = HashSet::new();
     let mut bomb_sel_filter = HashSet::new();
@@ -2919,9 +2921,9 @@ fn draw_map_gl(
         let wp = Mat4::IDENTITY;
 
         if let Some((mat, lifetime)) = match s.state.view_style {
-            ViewStyle::Edit => object.animate_simple(wp, beat, beatmap.beats_before, beatmap.visible_beat_count, beatmap.beat_spacing, &controller.runtime_data),
+            ViewStyle::Edit => object.animate_simple(wp, now, beatmap.beats_before, beatmap.visible_beat_count, beatmap.beat_spacing, &controller.runtime_data),
             ViewStyle::Beatcraft { .. } => {
-                object.animate_complex(wp, beat, second, &controller.runtime_data)
+                object.animate_complex(wp, now, &controller.runtime_data)
             }
         } {
             let inst = match s.state.view_style {
@@ -2996,10 +2998,10 @@ fn draw_map_gl(
                     for link in links {
                         if let Some((mat, lifetime)) = match s.state.view_style {
                             ViewStyle::Edit => {
-                                link.animate_simple(wp, beat, beatmap.beats_before, beatmap.visible_beat_count, beatmap.beat_spacing, &controller.runtime_data)
+                                link.animate_simple(wp, now, beatmap.beats_before, beatmap.visible_beat_count, beatmap.beat_spacing, &controller.runtime_data)
                             }
                             ViewStyle::Beatcraft { .. } => {
-                                link.animate_complex(wp, beat, second, &controller.runtime_data)
+                                link.animate_complex(wp, now, &controller.runtime_data)
                             }
                         } {
                             if mouse.is_some()

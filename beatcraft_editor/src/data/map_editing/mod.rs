@@ -6,9 +6,11 @@ use serde::{Deserialize, Serialize};
 use beatcraft_audiolib::{Audio, NativeOpenAL};
 use crate::DB_DATA;
 use beatmap_core::beatmap::{BombNote, ChainNote, ChainNoteLinkData, ColorNote, CutDirectionExt, NoteColor, ObjectColor, Obstacle, RawNoteColor};
-use beatmap_core::{BeatmapController, RuntimeData, TimeUnit};
+use beatmap_core::{BeatmapController, RuntimeData, TimeUnit, TrackParentPoint};
+use beatmap_core::paths::{Timed, UninitializedPath};
 use beatmap_core::tracks_rs::animation::events::{EventData, EventType};
-use beatmap_core::tracks_rs::animation::track::{PathPropertyHandle, PropertyNames, ValuePropertyHandle};
+use beatmap_core::tracks_rs::animation::track::{PathPropertyHandle, PropertyNames, Track, ValuePropertyHandle};
+use beatmap_core::tracks_rs::animation::tracks_holder::TrackKey;
 use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
 use beatmap_core::tracks_rs::point_definition::base_point_definition::BasePointDefinition;
 use beatmap_core::tracks_rs::prelude::Functions;
@@ -16,8 +18,8 @@ use beatmap_core::tracks_rs::time_types::{BpmTime, SongTime};
 use bs_mapping_data::v2::{self, ObstacleV2Type, V2Note};
 use bs_mapping_data::{BeatmapFile, BpmRegion, CutDirection};
 use bs_mapping_data::animation::{Animation, CustomEvent};
-use bs_mapping_data::animation_v2::{AnimateTrackDataV2, AssignPathAnimationDataV2, CustomEventDataV2, CustomEventV2};
-use bs_mapping_data::animation_v3::{AnimateTrackDataV3, AssignPathAnimationDataV3, CustomEventDataV3, CustomEventV3};
+use bs_mapping_data::animation_v2::{AnimateTrackDataV2, AssignPathAnimationDataV2, AssignTrackParentDataV2, CustomEventDataV2, CustomEventV2};
+use bs_mapping_data::animation_v3::{AnimateTrackDataV3, AssignPathAnimationDataV3, AssignTrackParentDataV3, CustomEventDataV3, CustomEventV3};
 use object_data::{ArcData, BombData, ChainData, NoteData, ObjectSource, ObstacleData, ObstacleTextData, Template, TemplatePlacement};
 use resolver::{ResolveError, Value};
 use crate::beatmap::{BeatmapProjectDiff};
@@ -71,6 +73,8 @@ pub enum EventLoadError {
     IncorrectType,
     #[error(transparent)]
     ParsingError(#[from] serde_json::Error),
+    #[error("Missing track: '{0}'")]
+    MissingTrack(String)
 }
 
 impl EditingData {
@@ -683,17 +687,80 @@ impl EditingData {
 
         Self::check_window_snaps(&mut color_notes);
 
+        let mut track_parents: ahash::HashMap<TrackKey, UninitializedPath<Timed<_>>> = ahash::HashMap::default();
+
         if let Some(events) = self.custom_events.as_ref() {
+            'events: for event in events.iter() {
+                if let Some((beat, children, parent, wp_stays)) = match event {
+                    CustomEvent::V2(
+                        CustomEventV2 {
+                            beat,
+                            event: CustomEventDataV2::AssignTrackParent(
+                                AssignTrackParentDataV2 {
+                                    children_tracks,
+                                    parent_track,
+                                    world_position_stays
+                                }
+                            )
+                        }
+                    ) => Some((*beat, children_tracks, parent_track, *world_position_stays)),
+                    CustomEvent::V3(
+                        CustomEventV3 {
+                            beat,
+                            event: CustomEventDataV3::AssignTrackParent(
+                                AssignTrackParentDataV3 {
+                                    children_tracks,
+                                    parent_track,
+                                    world_position_stays
+                                }
+                            )
+                        }
+                    ) => Some((*beat, children_tracks, parent_track, *world_position_stays)),
+                    _ => None,
+                } {
+                    let beat = beat.unwrap_or_default();
+                    let parent_key = match runtime_data.tracks_holder.get_track_key(parent) {
+                        Some(k) => k,
+                        None => {
+                            let mut track = Track::default();
+                            track.name = parent.to_string();
+                            runtime_data.tracks_holder.add_track(track)
+                        }
+                    };
+
+                    for child in children {
+                        let child_key = match runtime_data.tracks_holder.get_track_key(child) {
+                            Some(k) => k,
+                            None => {
+                                let mut track = Track::default();
+                                track.name = child.to_string();
+                                runtime_data.tracks_holder.add_track(track)
+                            }
+                        };
+                        let path = track_parents.entry(child_key)
+                            .or_insert_with(|| UninitializedPath::new(f32::INFINITY));
+                        tracing::debug!(target: DB_DATA, ?beat, ?parent, ?child, "Adding parenting event");
+                        let _ = path.add(beat, TrackParentPoint { parent: Some(parent_key) });
+
+                    }
+
+                }
+            }
             'events: for event in events.iter() {
                 match Self::try_build_tracks_event(event, &mut runtime_data, point_definitions) {
                     Ok(()) => continue 'events,
                     Err(EventLoadError::IncorrectType) => {},
-                    Err(EventLoadError::ParsingError(_)) => continue 'events,
-                    Err(EventLoadError::ResolveError(e)) => return Err(e.into())
+                    Err(EventLoadError::ResolveError(e)) => return Err(e.into()),
+                    Err(_) => continue 'events,
                 }
 
             }
         }
+
+        runtime_data.track_parents = track_parents
+            .into_iter()
+            .map(|(k, p)| (k, p.finalize()))
+            .collect();
 
         Ok(BeatmapController {
             runtime_data,
@@ -846,7 +913,7 @@ impl EditingData {
             let Some(track_key) = runtime_data.tracks_holder
                 .get_track_key(track) else {
                 tracing::error!(target: DB_DATA, ?track, "Track not found");
-                return Err(EventLoadError::ResolveError(ResolveError::MissingValue(format!("track: {track}"))));
+                return Err(EventLoadError::MissingTrack(track.to_string()));
             };
             let track = runtime_data.tracks_holder
                 .get_track(track_key)
@@ -859,16 +926,19 @@ impl EditingData {
                 }.filter(|ty| *ty != WrapBaseValueType::Unknown);
 
                 let point = serde_json::from_str(&serde_json::to_string(property).unwrap()).unwrap();
-                let point_data = match BasePointDefinition::deserialize(
-                    point,
-                    existing.or_else(|| known_type(name)),
-                    &mut runtime_data.base_provider_context,
-                    point_definitions,
-                ){
-                    Ok(p) => p,
-                    Err(e) => {
-                        tracing::error!(target: DB_DATA, ?e, "Error parsing Custom Event");
-                        return Err(EventLoadError::ParsingError(e));
+                let point_data = match existing {
+                    None => None,
+                    Some(existing) => match BasePointDefinition::deserialize(
+                        point,
+                        existing,
+                        &mut runtime_data.base_provider_context,
+                        point_definitions,
+                    ) {
+                        Ok(p) => Some(p),
+                        Err(e) => {
+                            tracing::error!(target: DB_DATA, ?e, "Error parsing Custom Event");
+                            return Err(EventLoadError::ParsingError(e));
+                        }
                     }
                 };
                 let prop = if is_path {

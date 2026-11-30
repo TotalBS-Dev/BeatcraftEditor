@@ -321,7 +321,9 @@ void main() {
         )
     ) {
         const float EDGE_DIST = 0.05;
-        vec3 clamped = floor(v_local_pos * 18.01) / 18.01;
+        const float GRID = 32.01;
+        // exactly 16 cells per axis, aligned to texels, still centered on 0
+        vec3 clamped = floor(clamp((v_local_pos + 0.5) * GRID, 0.0, GRID - 0.001)) / GRID - 0.5;
 
         // slice plane
         float sliceT = 0.0;
@@ -335,17 +337,19 @@ void main() {
             }
         }
 
+        const float DISSOLVE_SCALE = 3.0;
+        const float DISSOLVE_EDGE = 0.025 * DISSOLVE_SCALE;
+
         // noise dissolve
         float dissolveT = 0.0;
-        float noise01 = (cnoise(clamped + vec3(0.0, float(v_index), 0.0)) + 1.0) * 0.5;
-        float noise = noise01 * (1.0 - EDGE_DIST) + EDGE_DIST;
+        float noise01 = (cnoise(clamped * DISSOLVE_SCALE + vec3(0.0, float(v_index), 0.0)) + 1.0) * 0.5;
+        float noise = noise01 * (1.0 - DISSOLVE_EDGE) + DISSOLVE_EDGE;
         if (v_dissolve > noise) {
             discard;
-        } else if (v_dissolve + EDGE_DIST > noise) {
-            dissolveT = ((v_dissolve + EDGE_DIST) - noise) / EDGE_DIST;
+        } else if (v_dissolve + DISSOLVE_EDGE > noise) {
+            dissolveT = ((v_dissolve + DISSOLVE_EDGE) - noise) / DISSOLVE_EDGE;
         }
 
-        // the old shader applied the two mixes one after the other
         whiteMix = 1.0 - (1.0 - sliceT) * (1.0 - dissolveT);
     }
 

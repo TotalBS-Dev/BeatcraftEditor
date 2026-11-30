@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use beatmap_core::RuntimeData;
 use beatmap_core::tracks_rs::animation::track::{PathPropertiesMap, Track};
+use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
 
 #[derive(Clone, Debug, Default)]
 pub struct LoopTracker<'l> {
@@ -491,8 +492,11 @@ impl crate::data::map_editing::object_data::CustomData {
         let animation = match &self.animation {
             Some(a) => {
                 let re_structured = serde_json::from_str(&a.serialize_variant().unwrap()).unwrap();
+                let mut types = ahash::HashMap::default();
+                types.insert("uninteractable".to_string(), WrapBaseValueType::Float);
                 Some(PathPropertiesMap::deserialize(
                     re_structured,
+                    &types,
                     &mut rt.base_provider_context,
                     point_definitions,
                 ).unwrap())
