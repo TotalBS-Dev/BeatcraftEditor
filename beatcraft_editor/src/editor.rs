@@ -33,12 +33,18 @@ use crate::light_mesh::{
     LightMeshSnapshot,
 };
 use crate::render::{GpuMesh, InstanceData, LIGHT_COLORS, Renderer};
-use crate::{load_app_data, save_app_data, ContextScrollExt, RefDuper, DB_AUDIO, DB_LOGIC, DB_MAIN, DB_RENDER};
+use crate::{load_app_data, save_app_data, ContextScrollExt, RefDuper, DB_LOGIC, DB_MAIN, DB_RENDER};
+#[cfg(feature = "mapper")]
+use crate::DB_AUDIO;
 #[cfg(feature = "mapper")]
 use beatcraft_audiolib::{AudioSystem, NativeOpenAL};
+#[cfg(feature = "mapper")]
 use beatmap_core::RuntimeData;
+#[cfg(feature = "mapper")]
 use beatmap_core::beatmap::{BombNote, ChainNote, ColorNote, ObjectType, Obstacle};
+#[cfg(feature = "mapper")]
 use bs_mapping_data::AudioDataFile;
+#[cfg(feature = "mapper")]
 use crate::beatmap::data::info::Info;
 
 #[derive(Copy, Clone)]
@@ -423,6 +429,7 @@ pub enum Selection {
     None,
     Vertices(Vec<VertexId>),
     Instances(Vec<usize>),
+    #[cfg(feature = "mapper")]
     BeatmapObject(Vec<(ObjectType, usize)>),
 }
 
@@ -2082,7 +2089,7 @@ impl App {
         if let DragState::Marquee(v4) = self.drag.state {
             let painter = ctx.layer_painter(egui::LayerId::new(
                 egui::Order::Foreground,
-                egui::Id::new("marquee"),
+                Id::unique("marquee"),
             ));
             let sx0 = rect.min.x + v4.x;
             let sy0 = rect.min.y + (h - v4.y);
@@ -2656,6 +2663,7 @@ impl App {
                     self.render.inst_points = Some(GpuMesh::new(gl, &[], &[], &[], &selected, &[]));
                 }
             }
+            #[cfg(feature = "mapper")]
             Selection::BeatmapObject(_) => {}
             Selection::None => {
                 if let Some(buf) = self.render.sel_points.take() {
