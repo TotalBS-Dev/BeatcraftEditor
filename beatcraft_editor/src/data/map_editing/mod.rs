@@ -703,7 +703,7 @@ impl EditingData {
                                 }
                             )
                         }
-                    ) => Some((*beat, children_tracks, parent_track, *world_position_stays)),
+                    ) => Some((*beat, children_tracks.as_slice(), parent_track, *world_position_stays)),
                     CustomEvent::V3(
                         CustomEventV3 {
                             beat,
@@ -715,7 +715,7 @@ impl EditingData {
                                 }
                             )
                         }
-                    ) => Some((*beat, children_tracks, parent_track, *world_position_stays)),
+                    ) => Some((*beat, children_tracks.as_slice(), parent_track, *world_position_stays)),
                     _ => None,
                 } {
                     let beat = beat.unwrap_or_default();
