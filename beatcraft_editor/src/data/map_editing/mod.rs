@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use beatcraft_audiolib::{Audio, NativeOpenAL};
 use crate::DB_DATA;
 use beatmap_core::beatmap::{BombNote, ChainNote, ChainNoteLinkData, ColorNote, CutDirectionExt, NoteColor, ObjectColor, Obstacle, RawNoteColor};
-use beatmap_core::{BeatmapController, RuntimeData, TimeUnit, TrackParentPoint};
-use beatmap_core::paths::{Timed, UninitializedPath};
+use beatmap_core::{BeatmapController, PlayerTrackParentPoint, RuntimeData, TimeUnit, TrackParentPoint};
+use beatmap_core::paths::{Path, Timed, UninitializedPath};
 use beatmap_core::tracks_rs::animation::events::{EventData, EventType};
 use beatmap_core::tracks_rs::animation::track::{PathPropertyHandle, PropertyNames, Track, ValuePropertyHandle};
 use beatmap_core::tracks_rs::animation::tracks_holder::TrackKey;
@@ -18,8 +18,8 @@ use beatmap_core::tracks_rs::time_types::{BpmTime, SongTime};
 use bs_mapping_data::v2::{self, ObstacleV2Type, V2Note};
 use bs_mapping_data::{BeatmapFile, BpmRegion, CutDirection};
 use bs_mapping_data::animation::{Animation, CustomEvent};
-use bs_mapping_data::animation_v2::{AnimateTrackDataV2, AssignPathAnimationDataV2, AssignTrackParentDataV2, CustomEventDataV2, CustomEventV2};
-use bs_mapping_data::animation_v3::{AnimateTrackDataV3, AssignPathAnimationDataV3, AssignTrackParentDataV3, CustomEventDataV3, CustomEventV3};
+use bs_mapping_data::animation_v2::{AnimateTrackDataV2, AssignPathAnimationDataV2, AssignPlayerToTrackDataV2, AssignTrackParentDataV2, CustomEventDataV2, CustomEventV2};
+use bs_mapping_data::animation_v3::{AnimateTrackDataV3, AssignPathAnimationDataV3, AssignPlayerToTrackDataV3, AssignTrackParentDataV3, CustomEventDataV3, CustomEventV3};
 use object_data::{ArcData, BombData, ChainData, NoteData, ObjectSource, ObstacleData, ObstacleTextData, Template, TemplatePlacement};
 use resolver::{ResolveError, Value};
 use crate::beatmap::{BeatmapProjectDiff};
@@ -690,7 +690,7 @@ impl EditingData {
         let mut track_parents: ahash::HashMap<TrackKey, UninitializedPath<Timed<_>>> = ahash::HashMap::default();
 
         if let Some(events) = self.custom_events.as_ref() {
-            'events: for event in events.iter() {
+            for event in events.iter() {
                 if let Some((beat, children, parent, wp_stays)) = match event {
                     CustomEvent::V2(
                         CustomEventV2 {
@@ -717,7 +717,8 @@ impl EditingData {
                         }
                     ) => Some((*beat, children_tracks.as_slice(), parent_track, *world_position_stays)),
                     _ => None,
-                } {
+                }
+                {
                     let beat = beat.unwrap_or_default();
                     let parent_key = match runtime_data.tracks_holder.get_track_key(parent) {
                         Some(k) => k,
@@ -740,11 +741,50 @@ impl EditingData {
                         let path = track_parents.entry(child_key)
                             .or_insert_with(|| UninitializedPath::new(f32::INFINITY));
                         tracing::debug!(target: DB_DATA, ?beat, ?parent, ?child, "Adding parenting event");
-                        let _ = path.add(beat, TrackParentPoint { parent: Some(parent_key) });
+                        let _ = path.add(beat, TrackParentPoint { parent: Some(parent_key), wp_stays });
 
                     }
 
                 }
+                else if let Some((beat, track, target)) = match event {
+                    CustomEvent::V2(
+                        CustomEventV2 {
+                            beat,
+                            event: CustomEventDataV2::AssignPlayerToTrack(
+                                AssignPlayerToTrackDataV2 {
+                                    track,
+                                    target,
+                                }
+                            )
+                        }
+                    ) => Some((*beat, track.as_str(), target)),
+                    CustomEvent::V3(
+                        CustomEventV3 {
+                            beat,
+                            event: CustomEventDataV3::AssignPlayerToTrack(
+                                AssignPlayerToTrackDataV3 {
+                                    track,
+                                    target,
+                                }
+                            )
+                        }
+                    ) => Some((*beat, track.as_str(), target)),
+                    _ => None
+                }
+                {
+                    tracing::debug!(target: DB_DATA, object=?target, "adding player-to-track event");
+                    let parent = match runtime_data.tracks_holder.get_track_key(track) {
+                        Some(k) => k,
+                        None => {
+                            let mut t = Track::default();
+                            t.name = track.to_string();
+                            runtime_data.tracks_holder.add_track(t)
+                        }
+                    };
+                    let path = runtime_data.player_tracks.entry(target.clone()).or_insert_with(|| Path::empty(f32::INFINITY));
+                    let _ = path.insert(beat.unwrap_or_default(), PlayerTrackParentPoint { parent: Some(parent) });
+                }
+
             }
             'events: for event in events.iter() {
                 match Self::try_build_tracks_event(event, &mut runtime_data, point_definitions) {
@@ -912,7 +952,7 @@ impl EditingData {
         for track in tracks {
             let Some(track_key) = runtime_data.tracks_holder
                 .get_track_key(track) else {
-                tracing::error!(target: DB_DATA, ?track, "Track not found");
+                // tracing::error!(target: DB_DATA, ?track, "Track not found");
                 return Err(EventLoadError::MissingTrack(track.to_string()));
             };
             let track = runtime_data.tracks_holder

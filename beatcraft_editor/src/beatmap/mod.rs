@@ -39,6 +39,7 @@ use beatmap_core::beatmap::{ArrowType, GameObject, ObjectType};
 use beatmap_core::math::HitBox;
 use beatmap_core::paths::Now;
 use beatmap_core::tracks_rs::time_types::SongTime;
+use bs_mapping_data::animation::PlayerObjectTarget;
 
 pub mod data;
 pub mod event;
@@ -2918,7 +2919,9 @@ fn draw_map_gl(
                 .map(|(i, x)| (i, ObjectType::ArcHead, x as &dyn GameObjectExt)),
         )
     {
-        let wp = Mat4::IDENTITY;
+        let wp = Mat4::IDENTITY;// controller.runtime_data.get_player_track_matrix(now, &PlayerObjectTarget::Root)
+            // .map(|m| m.inverse_or_zero())
+            // .unwrap_or_default();
 
         if let Some((mat, lifetime)) = match s.state.view_style {
             ViewStyle::Edit => object.animate_simple(wp, now, beatmap.beats_before, beatmap.visible_beat_count, beatmap.beat_spacing, &controller.runtime_data),
