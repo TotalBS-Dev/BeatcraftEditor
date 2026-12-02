@@ -142,6 +142,7 @@ pub struct NoteData {
     pub lane_rotation_deg: F32Value,
     pub note_type: NoteTypeValue,
     pub angle_offset_deg: F32Value,
+    pub fake: BoolValue,
     pub custom_data: NoteCustomData,
 }
 
@@ -151,6 +152,7 @@ pub struct BombData {
     pub x: F32Value,
     pub y: F32Value,
     pub lane_rotation_deg: F32Value,
+    pub fake: BoolValue,
     pub custom_data: BombCustomData,
 }
 
@@ -163,6 +165,7 @@ pub struct ObstacleData {
     pub lane_rotation_deg: F32Value,
     pub width: F32Value,
     pub height: F32Value,
+    pub fake: BoolValue,
     pub custom_data: ObstacleCustomData,
 }
 
@@ -195,6 +198,7 @@ pub struct ChainData {
     pub squish_factor: F32Value,
     pub link_count: U8Value,
     pub note_type: NoteTypeValue,
+    pub fake: BoolValue,
     pub custom_data: ChainCustomData,
 }
 

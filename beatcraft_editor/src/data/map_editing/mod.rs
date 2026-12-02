@@ -148,6 +148,7 @@ impl EditingData {
                                 lane_rotation_deg: rotation_lane_deg.into(),
                                 note_type,
                                 angle_offset_deg: 0f32.into(),
+                                fake: false.into(),
                                 custom_data: (&note.custom_data).into()
                             }));
                         }
@@ -168,6 +169,7 @@ impl EditingData {
                                 x: bomb.line_index.into(),
                                 y: bomb.line_layer.into(),
                                 lane_rotation_deg: rotation_lane_deg.into(),
+                                fake: false.into(),
                                 custom_data: (&bomb.custom_data).into()
                             }));
                         }
@@ -203,11 +205,16 @@ impl EditingData {
                         lane_rotation_deg: lane_rotation_deg.into(),
                         width: width.into(),
                         height: height.into(),
+                        fake: false.into(),
                         custom_data: (&obst.custom_data).into(),
                     }));
                 }
             }
             BeatmapFile::V3(v3) => {
+                let mut fake_notes: &[_] = &[];
+                let mut fake_bombs: &[_] = &[];
+                let mut fake_obstacles: &[_] = &[];
+                let mut fake_chains: &[_] = &[];
                 if let Some(custom) = &v3.custom_data {
                     if let Some(defs) = custom.point_definitions.as_ref() {
                         let mut out = ahash::HashMap::default();
@@ -222,6 +229,10 @@ impl EditingData {
                     if !custom.custom_events.is_empty() {
                         custom_events = Some(custom.custom_events.iter().map(|x| x.clone().into()).collect());
                     }
+                    fake_notes = custom.fake_color_notes.as_slice();
+                    fake_bombs = custom.fake_bomb_notes.as_slice();
+                    fake_obstacles = custom.fake_obstacles.as_slice();
+                    fake_chains = custom.fake_chains.as_slice();
                 }
                 let mut rotations = Vec::new();
                 for event in v3.rotation_events.iter() {
@@ -229,7 +240,11 @@ impl EditingData {
                 }
                 rotations.sort_by(|a, b| a.beat.partial_cmp(&b.beat).unwrap());
                 let mut chain_masks = Vec::with_capacity(v3.chains.len());
-                for chain in v3.chains.iter() {
+                for (chain, fake) in v3.chains
+                    .iter()
+                    .map(|c| (c, false))
+                    .chain(fake_chains.iter().map(|c| (c, true)))
+                {
                     let note_type = chain.color.into();
                     let beat = chain.head_beat;
                     let t_beat = chain.tail_beat;
@@ -250,13 +265,15 @@ impl EditingData {
                             tail_lane_rotation += rot.rotation;
                         }
                     }
-                    chain_masks.push((
-                        chain.color,
-                        chain.head_beat,
-                        chain.head_line_index,
-                        chain.head_line_layer,
-                        chain.head_cut_direction,
-                    ));
+                    if !fake {
+                        chain_masks.push((
+                            chain.color,
+                            chain.head_beat,
+                            chain.head_line_index,
+                            chain.head_line_layer,
+                            chain.head_cut_direction,
+                        ));
+                    }
                     elements.push(DataElement::Chain(ChainData {
                         beat: beat.into(),
                         cut_direction: chain.head_cut_direction.into(),
@@ -270,11 +287,16 @@ impl EditingData {
                         squish_factor: chain.squish_factor.into(),
                         link_count: chain.slice_count.into(),
                         note_type,
+                        fake: fake.into(),
                         custom_data: (&chain.custom_data).into(),
                     }));
                 }
-                for note in v3.color_notes.iter() {
-                    if chain_masks.iter().any(|(color, beat, x, y, c)| {
+                for (note, fake) in v3.color_notes
+                    .iter()
+                    .map(|n| (n, false))
+                    .chain(fake_notes.iter().map(|n| (n, true)))
+                {
+                    if !fake && chain_masks.iter().any(|(color, beat, x, y, c)| {
                         *color == note.color
                             && *beat == note.beat
                             && *x == note.line_index
@@ -303,10 +325,15 @@ impl EditingData {
                         lane_rotation_deg: lane_rotation_deg.into(),
                         note_type,
                         angle_offset_deg: note.angle_offset.into(),
+                        fake: fake.into(),
                         custom_data: (&note.custom_data).into()
                     }));
                 }
-                for bomb in v3.bomb_notes.iter() {
+                for (bomb, fake) in v3.bomb_notes
+                    .iter()
+                    .map(|b| (b, false))
+                    .chain(fake_bombs.iter().map(|b| (b, true)))
+                {
                     let beat = bomb.beat;
                     let mut lane_rotation_deg = 0.;
                     for rot in rotations.iter() {
@@ -323,10 +350,15 @@ impl EditingData {
                         x: bomb.line_index.into(),
                         y: bomb.line_layer.into(),
                         lane_rotation_deg: lane_rotation_deg.into(),
+                        fake: fake.into(),
                         custom_data: (&bomb.custom_data).into(),
                     }));
                 }
-                for obst in v3.obstacles.iter() {
+                for (obst, fake) in v3.obstacles
+                    .iter()
+                    .map(|o| (o, false))
+                    .chain(fake_obstacles.iter().map(|o| (o, true)))
+                {
                     let beat = obst.beat;
                     let mut lane_rotation_deg = 0.;
                     for rot in rotations.iter() {
@@ -346,6 +378,7 @@ impl EditingData {
                         lane_rotation_deg: lane_rotation_deg.into(),
                         width: obst.width.into(),
                         height: obst.height.into(),
+                        fake: fake.into(),
                         custom_data: (&obst.custom_data).into(),
                     }));
                 }
@@ -385,6 +418,7 @@ impl EditingData {
                         squish_factor: data.squish_factor.into(),
                         link_count: data.slice_count.into(),
                         note_type,
+                        fake: false.into(),
                         custom_data: Default::default(),
                     }));
                 }
@@ -411,6 +445,7 @@ impl EditingData {
                         lane_rotation_deg: note.rotation_lane.into(),
                         note_type: data.color.into(),
                         angle_offset_deg: data.angle_offset.into(),
+                        fake: false.into(),
                         custom_data: Default::default(),
                     }));
                 }
@@ -424,6 +459,7 @@ impl EditingData {
                         x: data.line_index.into(),
                         y: data.line_layer.into(),
                         lane_rotation_deg: bomb.rotation_lane.into(),
+                        fake: false.into(),
                         custom_data: Default::default(),
                     }));
                 }
@@ -440,6 +476,7 @@ impl EditingData {
                         lane_rotation_deg: obst.rotation_lane.into(),
                         width: data.width.into(),
                         height: data.height.into(),
+                        fake: false.into(),
                         custom_data: Default::default(),
                     }));
                 }
@@ -530,6 +567,7 @@ impl EditingData {
                             .resolve(&values, Default::default())?,
                         dissolve: 0.,
                         index,
+                        fake: note_data.fake.resolve(&values, Default::default())?,
                         source: ObjectSource::Element { index: i },
                         custom_data: note_data.custom_data.resolve(&values, &mut runtime_data, point_definitions)?,
                     })
