@@ -965,28 +965,6 @@ impl EditingData {
         let second = runtime_data.beat_to_seconds(beat.unwrap_or(0.));
         let easing = Functions::from_str(easing.data_name()).unwrap();
 
-        fn known_type(name: &str) -> Option<WrapBaseValueType> {
-            match PropertyNames::from_str(name) {
-                Ok(
-                    PropertyNames::Position
-                    | PropertyNames::OffsetPosition
-                    | PropertyNames::Scale
-                    | PropertyNames::LocalPosition
-                    | PropertyNames::DefinitePosition,
-                ) => Some(WrapBaseValueType::Vec3),
-                Ok(
-                    PropertyNames::Rotation
-                    | PropertyNames::OffsetRotation
-                    | PropertyNames::LocalRotation,
-                ) => Some(WrapBaseValueType::Quat),
-                Ok(
-                    PropertyNames::Dissolve | PropertyNames::DissolveArrow | PropertyNames::Cuttable,
-                ) => Some(WrapBaseValueType::Float),
-                Ok(PropertyNames::Color) => Some(WrapBaseValueType::Vec4),
-                _ => None,
-            }
-        }
-
         for track in tracks {
             let Some(track_key) = runtime_data.tracks_holder
                 .get_track_key(track) else {

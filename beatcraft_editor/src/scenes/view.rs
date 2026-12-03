@@ -358,11 +358,11 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                         .width(w - w3 - 12.5)
                                         .wrap_mode(egui::TextWrapMode::Truncate)
                                         .show_ui(ui, |ui| {
-                                            for (name, easing) in Easing::iter_all() {
+                                            for easing in Easing::iter_all() {
                                                 ui.selectable_value(
                                                     &mut spect.easing,
                                                     easing,
-                                                    name,
+                                                    easing.display_name(),
                                                 );
                                             }
                                         })

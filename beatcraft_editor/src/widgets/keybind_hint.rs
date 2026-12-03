@@ -108,7 +108,7 @@ impl<'a> KeybindHint<'a> {
     pub fn show(self, ui: &Ui, keymaps: &KeymapSystem) {
         let Self { name, rect, response, placement, gap, always, require_active, scale, bg } = self;
 
-        let id = Id::new(("keybind_hint", name, rect.min.x.to_bits(), rect.min.y.to_bits()));
+        let id = Id::unique(("keybind_hint", name, rect.min.x.to_bits(), rect.min.y.to_bits()));
         let layer = egui::LayerId::new(egui::Order::Foreground, id);
 
         if !always && !hint_is_hovered(ui, layer, response) {
@@ -328,7 +328,7 @@ impl<'a> KeybindHintList<'a> {
     pub fn show(self, ui: &Ui, keymaps: &KeymapSystem) {
         let Self { items, rect, response, placement, gap, always, require_active, scale, invert_visibility, bg } = self;
 
-        let id = Id::new((
+        let id = Id::unique((
             "keybind_hint_list",
             &items,
             rect.min.x.to_bits(),

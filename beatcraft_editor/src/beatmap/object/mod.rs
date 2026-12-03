@@ -9,7 +9,6 @@ use crate::render::GameObjectInstanceData;
 
 use beatmap_core::beatmap::{Arc, BombNote, ChainNote, ChainNoteLink, ColorNote, GameObject, Obstacle, TrackList};
 use beatmap_core::*;
-use beatmap_core::tracks_rs::base_value::BaseValue;
 
 pub trait GameObjectExt: GameObject<ObjectSource> {
     fn get_instance(

@@ -327,8 +327,7 @@ impl<T: Numeric> Widget for BarSlider<'_, T> {
                 .frame(egui::frame::Frame::NONE)
                 .font(font)
                 .text_color(color)
-                .horizontal_align(Align::Center)
-                .vertical_align(Align::Center)
+                .align(Align2::CENTER_CENTER)
                 .desired_width(rect.width())
                 .show(&mut child);
 

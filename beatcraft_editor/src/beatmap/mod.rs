@@ -4,13 +4,13 @@ use crate::data::mesh::LightMeshData;
 use crate::editor::{App, EditorContext, HistoryEntry, MINECRAFT_F, RoutineAction, SOURCE_CODE_F, Selection, ViewStyle, setup_fonts};
 use crate::light_mesh::LightMesh;
 use crate::render::{GpuMesh, GridType, InstanceData, MeshDrawCall, Renderer};
-use crate::widgets::{ImageCard, TextInput};
+use crate::widgets::ImageCard;
 use crate::{BUTTON_ROW_HEIGHT, ContextScrollExt, DB_AUDIO, DB_DATA, DB_LOGIC, DB_MAIN, MISSING_EDITOR_ICON, RefDuper, UnsafeMutRef, editor, get_data_folder};
 use beatcraft_audiolib::{Audio, AudioError, AudioSystem, NativeOpenAL};
 use beatmap_core::proc::hex;
 use chrono::SubsecRound;
 use eframe::glow::{self, Context, HasContext};
-use egui::{Align, Align2, Color32, DragValue, FontId, Id, ImageSource, Label, Pos2, Rect, RichText, ScrollArea, Sense, TextEdit, TextStyle, TextWrapMode, Ui, ValueFormat, Widget, WidgetText};
+use egui::{Align, Align2, Color32, DragValue, FontId, Id, ImageSource, Label, Pos2, Rect, RichText, ScrollArea, Sense, TextEdit, TextStyle, TextWrapMode, Ui, ValueFormat, WidgetText};
 use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
 use indexmap::IndexMap;
 use rand::rngs::ThreadRng;
@@ -2607,14 +2607,12 @@ fn draw_map_diffs(_app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
 enum MapOpeningError {
     AudioNotLoaded,
     SampleCountNotAvailable,
-    AudioInfoNotAvailable,
 }
 impl MapOpeningError {
     fn message(&self) -> &'static str {
         match self {
             Self::AudioNotLoaded => "Audio not loaded yet.",
             Self::SampleCountNotAvailable => "Error fetching audio length",
-            Self::AudioInfoNotAvailable => "Audio info not setup",
         }
     }
 }

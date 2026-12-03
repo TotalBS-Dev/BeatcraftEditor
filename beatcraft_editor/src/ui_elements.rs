@@ -426,8 +426,8 @@ pub fn delta_function_row<T: 'static + Clone + Send + Sync>(
                     .width(w3)
                     .wrap_mode(egui::TextWrapMode::Truncate)
                     .show_ui(ui, |ui| {
-                        for (name, easing) in Easing::iter_all() {
-                            ui.selectable_value(func, easing, name);
+                        for easing in Easing::iter_all() {
+                            ui.selectable_value(func, easing, easing.display_name());
                         }
                     });
                 if old != *func {
@@ -549,7 +549,7 @@ pub fn quat_row<T: 'static + Clone + Send + Sync>(
             let (ax, ay, az) = q.to_euler(swizzle.to_glam());
             let [n1, n2, n3] = swizzle.names();
 
-            let anchor_id = ui.id().with("euler_anchor");
+            let anchor_id = ui.scope_id().with("euler_anchor");
 
             let raw = [ax.to_degrees(), ay.to_degrees(), az.to_degrees()];
 

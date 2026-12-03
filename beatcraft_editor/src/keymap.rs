@@ -1,7 +1,7 @@
 use crate::widgets::keybind_hint::HintPart;
 use crate::{DB_KEYMAP, DB_LOGIC};
 use bitflags::bitflags;
-use egui::{Color32, Event, Id, IdSalt, Modifiers, Response, Ui, Widget};
+use egui::{Color32, Event, Id, Modifiers, Response, Ui, Widget};
 use keybinds::{Key, KeyInput, KeySeq, Match, Mods};
 use parking_lot::RwLock;
 use std::collections::{HashMap, HashSet};
@@ -342,7 +342,7 @@ fn input_down(i: &egui::InputState, input: KeyInput, text_safe: bool) -> bool {
 pub const TEXT_FOCUS: &str = "text_focus";
 
 fn recording_id() -> Id {
-    Id::new("keymap::recording")
+    Id::unique("keymap::recording")
 }
 
 #[derive(Debug)]
@@ -962,7 +962,7 @@ pub fn paint_hint_parts(
 
     // (galley, is_keycap, gap before this item)
     let mut items: Vec<(Arc<egui::Galley>, bool, f32)> = Vec::new();
-    let text = |s: &str, color: egui::Color32| {
+    let text = |s: &str, color: Color32| {
         painter.layout_no_wrap(s.to_owned(), font.clone(), color)
     };
 
@@ -1105,9 +1105,9 @@ fn remove_button(ui: &mut Ui) -> bool {
         .clicked()
 }
 
-fn darken(c: egui::Color32, amount: f32) -> egui::Color32 {
+fn darken(c: Color32, amount: f32) -> Color32 {
     let m = |x: u8| (x as f32 * (1.0 - amount)) as u8;
-    egui::Color32::from_rgb(m(c.r()), m(c.g()), m(c.b()))
+    Color32::from_rgb(m(c.r()), m(c.g()), m(c.b()))
 }
 
 fn add_button(ui: &mut Ui, empty: bool) -> bool {
