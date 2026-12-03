@@ -381,7 +381,6 @@ impl Drop for ContextGuard {
     fn drop(&mut self) {
         let mut guard = self.system_ctx.write();
         guard.retain(|c| !self.context.contains(c));
-        tracing::trace!(target: DB_KEYMAP, dropped = ?self.context, current = ?&*guard, "dropped contexts");
     }
 }
 
@@ -555,18 +554,13 @@ impl KeymapSystem {
                 }
             }
             context.push(ctx);
-            tracing::trace!(target: DB_KEYMAP, ?ctx, ?context, "pushed context");
 
         }
     }
 
     pub fn remove_ctx(&mut self, ctx: &'static str) {
         let mut context = self.context.write();
-        let l0 = context.len();
         context.retain(|c| *c != ctx);
-        if l0 != context.len() {
-            tracing::trace!(target: DB_KEYMAP, ?ctx, "popped context");
-        }
     }
 
     pub fn poll_events(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
@@ -685,7 +679,7 @@ impl KeymapSystem {
         };
         let context = self.context.read();
         let active = km.condition.check(&context);
-        tracing::debug!(
+        tracing::trace!(
             target: DB_KEYMAP,
             ?name,
             condition = %km.condition,
@@ -758,7 +752,7 @@ impl KeymapSystem {
         }
 
         self.pending.push(input);
-        tracing::debug!(
+        tracing::trace!(
             target: DB_KEYMAP,
             key = %input,
             sequence = %self.pending_string(),
@@ -772,12 +766,11 @@ impl KeymapSystem {
             self.flush_deferred();
             self.reset_sequence();
             self.pending.push(input);
-            tracing::debug!(target: DB_KEYMAP, sequence = %self.pending_string(), "sequence broken, retrying key as a fresh sequence");
+            tracing::trace!(target: DB_KEYMAP, sequence = %self.pending_string(), "sequence broken, retrying key as a fresh sequence");
             if self.step(now) {
                 return true;
             }
         }
-        tracing::debug!(target: DB_KEYMAP, key = %input, "no bind matched, key passes through");
         self.reset_sequence();
         false
     }

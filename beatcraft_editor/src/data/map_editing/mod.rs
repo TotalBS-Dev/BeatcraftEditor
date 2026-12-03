@@ -778,7 +778,6 @@ impl EditingData {
                         };
                         let path = track_parents.entry(child_key)
                             .or_insert_with(|| UninitializedPath::new(f32::INFINITY));
-                        tracing::debug!(target: DB_DATA, ?beat, ?parent, ?child, "Adding parenting event");
                         let _ = path.add(beat, TrackParentPoint { parent: Some(parent_key), wp_stays });
 
                     }
