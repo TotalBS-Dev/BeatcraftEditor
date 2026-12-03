@@ -98,12 +98,12 @@ impl<'c> CutDirectionSelector<'c> {
             image: None,
         }
     }
-    
+
     pub fn cut_offset(mut self, offset: &'c mut f32) -> Self {
         self.cut_offset = Some(offset);
         self
     }
-    
+
     pub fn allow_dot(mut self, dot: bool) -> Self {
         self.allow_dot = dot;
         self
@@ -302,13 +302,13 @@ impl<'c> Widget for CutDirectionSelector<'c> {
                 let (s, h) = self.draw_button_panel(ui);
                 set = s;
                 hover = h;
-                if self.cut_offset.is_some() {
-                    if let Some(mut r) = self.draw_rotation_panel(ui) {
-                        if !*self.use_cut_offset && let Some(dt) = self.on_disable_hover_text.as_deref() {
-                            r = r.on_hover_text(dt);
-                        }
-                        hover = merge(hover.take(), r);
+                if self.cut_offset.is_some()
+                    && let Some(mut r) = self.draw_rotation_panel(ui)
+                {
+                    if !*self.use_cut_offset && let Some(dt) = self.on_disable_hover_text.as_deref() {
+                        r = r.on_hover_text(dt);
                     }
+                    hover = merge(hover.take(), r);
                 }
             })
             .response;

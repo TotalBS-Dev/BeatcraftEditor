@@ -96,13 +96,13 @@ impl Widget for SongOverview<'_> {
         let (rect, mut response) =
             ui.allocate_exact_size(vec2(length, height), Sense::click_and_drag());
 
-        if length > 0.0 {
-            if let Some(pos) = response.interact_pointer_pos() {
-                let new = ((pos.x - rect.left()) / length).clamp(0.0, 1.0);
-                if new != *self.position {
-                    *self.position = new;
-                    response.mark_changed();
-                }
+        if length > 0.0
+            && let Some(pos) = response.interact_pointer_pos()
+        {
+            let new = ((pos.x - rect.left()) / length).clamp(0.0, 1.0);
+            if new != *self.position {
+                *self.position = new;
+                response.mark_changed();
             }
         }
 

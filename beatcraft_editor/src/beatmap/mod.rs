@@ -1076,7 +1076,7 @@ impl App {
 
     fn check_cut_dir_bind(&mut self, cut_dir: &mut CutDirection) {
         let _scope = self.data.keymaps.scope_ctx(vec!["hover-cut-dir"]);
-        const DIRS: [(&'static str, CutDirection); 9] = [
+        const DIRS: [(&str, CutDirection); 9] = [
             ("cut-dir-ul", CutDirection::UpLeft),
             ("cut-dir-u", CutDirection::Up),
             ("cut-dir-ur", CutDirection::UpRight),
@@ -1320,7 +1320,7 @@ impl App {
                                             center,
                                             egui::vec2(300., 18.),
                                         );
-                                        let mut song_pos = (t / len) as f32;
+                                        let mut song_pos = t / len;
                                         let overview_resp = ui.put(
                                             overview_rect,
                                             SongOverview::new(
@@ -2092,7 +2092,7 @@ fn select_cover_image(app: &mut App, folder: PathBuf) {
 
 /// Copies `path` into `folder` if it isn't already inside it, returning the path
 /// relative to `folder`. Same logic as the inline block in `select_cover_image`.
-fn relative_or_copy_into(path: PathBuf, folder: &PathBuf) -> Option<PathBuf> {
+fn relative_or_copy_into(path: PathBuf, folder: &Path) -> Option<PathBuf> {
     let path = path.canonicalize().ok()?;
     let folder = folder.canonicalize().ok()?;
     match path.strip_prefix(&folder) {
@@ -3299,7 +3299,7 @@ fn draw_map_gl(
                     }
                 }
             }
-            HitTargetType::Grid { row, column, index } => {
+            HitTargetType::Grid { row: _, column: _, index } => {
                 // TODO: grid placement logic
                 s.ref_mut().render.renderer.beatmap.hovered_placement_cell = *index as u32;
             }

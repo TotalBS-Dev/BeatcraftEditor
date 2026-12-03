@@ -9,7 +9,7 @@ use beatmap_core::beatmap::{BombNote, ChainNote, ChainNoteLinkData, ColorNote, C
 use beatmap_core::{BeatmapController, PlayerTrackParentPoint, RuntimeData, TimeUnit, TrackParentPoint};
 use beatmap_core::paths::{Path, Timed, UninitializedPath};
 use beatmap_core::tracks_rs::animation::events::{EventData, EventType};
-use beatmap_core::tracks_rs::animation::track::{PathPropertyHandle, PropertyNames, Track, ValuePropertyHandle};
+use beatmap_core::tracks_rs::animation::track::{PathPropertyHandle, Track, ValuePropertyHandle};
 use beatmap_core::tracks_rs::animation::tracks_holder::TrackKey;
 use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
 use beatmap_core::tracks_rs::point_definition::base_point_definition::BasePointDefinition;
@@ -523,7 +523,7 @@ impl EditingData {
             values.insert(k.clone(), v.clone());
         }
 
-        
+
         let point_defs;
         let point_definitions = match &self.point_definitions {
             Some(p) => p,
@@ -711,9 +711,9 @@ impl EditingData {
                         custom_data: chain_data.custom_data.resolve(&values, &mut runtime_data, point_definitions)?,
                     })
                 }
-                DataElement::Arc(arc_data) => todo!(),
-                DataElement::Template(template_placement) => todo!(),
-                DataElement::ObstacleText(obstacle_text_data) => todo!(),
+                DataElement::Arc(_arc_data) => todo!(),
+                DataElement::Template(_template_placement) => todo!(),
+                DataElement::ObstacleText(_obstacle_text_data) => todo!(),
             }
         }
 
@@ -1085,5 +1085,5 @@ impl EditingData {
             b.angle_offset_deg = angle - b.cut_direction.angle_degrees();
         }
     }
-    
+
 }

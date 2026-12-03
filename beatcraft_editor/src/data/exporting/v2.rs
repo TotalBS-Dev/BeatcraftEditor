@@ -10,17 +10,17 @@ use beatmap_core::beatmap::NoteColor;
 
 
 impl Exportable for BeatmapFileV2 {
-    fn export(data: &EditingData, mods: &[super::Mod], mut values: HashMap<String, Value>) -> super::ExportResult<Self> {
+    fn export(data: &EditingData, _mods: &[super::Mod], mut values: HashMap<String, Value>) -> super::ExportResult<Self> {
         let span = tracing::debug_span!("export-map-v2");
         let _guard = span.enter();
-        let mut warnings = Vec::new();
+        let warnings = Vec::new();
         let mut errors = Vec::new();
 
         let mut notes = Vec::new();
         let mut obstacles = Vec::new();
         let mut arcs = Vec::new();
 
-        let mut events = Vec::new();
+        let events = Vec::new();
 
         for (k, v) in data.values.iter() {
             values.insert(k.clone(), v.clone());
@@ -39,7 +39,7 @@ impl Exportable for BeatmapFileV2 {
                         // TODO: precision check
                         // TODO: bounds check
                         let color = note_data.note_type.resolve(&values, Default::default())?;
-                        let (typ, color) = match color {
+                        let (typ, _color) = match color {
                             NoteColor::Red => (Color::Red, None),
                             NoteColor::Blue => (Color::Blue, None),
                             NoteColor::CustomRed(vec4) => (Color::Red, Some(vec4)),
@@ -108,7 +108,7 @@ impl Exportable for BeatmapFileV2 {
                             }
                         );
                     },
-                    DataElement::Chain(chain_data) => {
+                    DataElement::Chain(_chain_data) => {
                         let span = tracing::debug_span!("chain");
                         let _guard = span.enter();
                         // TODO: warning + export normal note
@@ -117,7 +117,7 @@ impl Exportable for BeatmapFileV2 {
                         let span = tracing::debug_span!("arc");
                         let _guard = span.enter();
                         let color = arc_data.note_type.resolve(&values, Default::default())?;
-                        let (color, custom_color) = match color {
+                        let (color, _custom_color) = match color {
                             NoteColor::Red => (Color::Red, None),
                             NoteColor::Blue => (Color::Blue, None),
                             NoteColor::CustomRed(vec4) => (Color::Red, Some(vec4)),
@@ -153,12 +153,12 @@ impl Exportable for BeatmapFileV2 {
                             }
                         );
                     },
-                    DataElement::Template(template_placement) => {
+                    DataElement::Template(_template_placement) => {
                         let span = tracing::debug_span!("template");
                         let _guard = span.enter();
 
                     },
-                    DataElement::ObstacleText(obstacle_text_data) => {
+                    DataElement::ObstacleText(_obstacle_text_data) => {
                         let span = tracing::debug_span!("obstacle-text");
                         let _guard = span.enter();
 

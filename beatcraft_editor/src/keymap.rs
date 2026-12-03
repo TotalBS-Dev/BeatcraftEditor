@@ -636,12 +636,11 @@ impl KeymapSystem {
                     let mut hit = false;
                     let mut via_mod = false;
                     for seq in &km.keybinds {
-                        if let [input] = seq.as_slice() {
-                            if input_down(i, *input, text_safe) {
+                        if let [input] = seq.as_slice()
+                            && input_down(i, *input, text_safe) {
                                 hit = true;
                                 via_mod |= key_as_mod(input.key()).is_some();
                             }
-                        }
                     }
                     hit.then_some((*name, via_mod))
                 })
@@ -1005,11 +1004,10 @@ pub fn paint_hint_parts(
                 }
             }
         }
-        if pi > 0 {
-            if let Some(first) = items.get_mut(start) {
+        if pi > 0
+            && let Some(first) = items.get_mut(start) {
                 first.2 += part_gap;
             }
-        }
     }
 
     if items.is_empty() {
@@ -1429,12 +1427,11 @@ impl<'a> KeySeqEdit<'a> {
                 rec.buf.push(k);
                 rec.last = now;
             }
-            if let Some(idx) = rec.target {
-                if !rec.buf.is_empty() && now - rec.last > idle {
+            if let Some(idx) = rec.target
+                && !rec.buf.is_empty() && now - rec.last > idle {
                     changed |= commit_seq(seqs, idx, &rec.buf);
                     rec = SeqRec::default();
                 }
-            }
         }
 
         let mut remove = None;
@@ -1503,11 +1500,10 @@ impl<'a> KeySeqEdit<'a> {
             && ui.input(|i| i.pointer.any_pressed())
             && !response.contains_pointer()
         {
-            if let Some(idx) = rec.target {
-                if !rec.buf.is_empty() {
+            if let Some(idx) = rec.target
+                && !rec.buf.is_empty() {
                     changed |= commit_seq(seqs, idx, &rec.buf);
                 }
-            }
             rec = SeqRec::default();
         }
 

@@ -1,7 +1,7 @@
 use egui::emath::Numeric;
 use egui::text::{CCursor, CCursorRange};
 use egui::{
-    pos2, vec2, Align, Align2, Color32, Direction, FontId, Layout, Rect, Response, Sense, Ui,
+    pos2, vec2, Align2, Color32, Direction, FontId, Layout, Rect, Response, Sense, Ui,
     UiBuilder, Widget,
 };
 use std::ops::RangeInclusive;
@@ -215,11 +215,10 @@ impl<T: Numeric> Widget for BarSlider<'_, T> {
 
             if self.editable && response.double_clicked() {
                 let now = ui.input(|i| i.time);
-                if let Some((prev, t)) = ui.data(|d| d.get_temp::<(f64, f64)>(prev_id)) {
-                    if now - t < 1.0 && apply(self.value, prev) {
+                if let Some((prev, t)) = ui.data(|d| d.get_temp::<(f64, f64)>(prev_id))
+                    && now - t < 1.0 && apply(self.value, prev) {
                         response.mark_changed();
                     }
-                }
                 let v = self.value.to_f64().clamp(vmin, vmax);
                 buffer = Some(format!("{:.*}", self.decimals, v));
                 just_started = true;
@@ -230,12 +229,11 @@ impl<T: Numeric> Widget for BarSlider<'_, T> {
                     (rect.bottom() - pos.y) / rect.height()
                 };
                 let mut new = lo + (t.clamp(0.0, 1.0) as f64) * span;
-                if let Some(step) = self.step {
-                    if step > 0.0 {
+                if let Some(step) = self.step
+                    && step > 0.0 {
                         new = lo + ((new - lo) / step).round() * step;
                         new = new.clamp(vmin, vmax);
                     }
-                }
                 if apply(self.value, new) {
                     response.mark_changed();
                 }
@@ -344,13 +342,11 @@ impl<T: Numeric> Widget for BarSlider<'_, T> {
             let finished = !just_started && !out.response.has_focus();
 
             if finished {
-                if !escaped {
-                    if let Ok(x) = buf.trim().replace(',', ".").parse::<f64>() {
-                        if x.is_finite() && apply(self.value, x.clamp(vmin, vmax)) {
+                if !escaped
+                    && let Ok(x) = buf.trim().replace(',', ".").parse::<f64>()
+                        && x.is_finite() && apply(self.value, x.clamp(vmin, vmax)) {
                             response.mark_changed();
                         }
-                    }
-                }
                 ui.data_mut(|d| d.remove::<String>(edit_id));
             } else {
                 ui.data_mut(|d| d.insert_temp(edit_id, buf));
