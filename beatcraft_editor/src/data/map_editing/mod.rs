@@ -13,11 +13,10 @@ use beatmap_core::tracks_rs::animation::track::{PathPropertyHandle, Track, Value
 use beatmap_core::tracks_rs::animation::tracks_holder::TrackKey;
 use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
 use beatmap_core::tracks_rs::point_definition::base_point_definition::BasePointDefinition;
-use beatmap_core::tracks_rs::prelude::Functions;
 use beatmap_core::tracks_rs::time_types::{BpmTime, SongTime};
 use bs_mapping_data::v2::{self, ObstacleV2Type, V2Note};
 use bs_mapping_data::{BeatmapFile, BpmRegion, CutDirection};
-use bs_mapping_data::animation::{Animation, CustomEvent};
+use bs_mapping_data::animation::{Animation, ConcretePointDefinition, CustomEvent, PointDefinition};
 use bs_mapping_data::animation_v2::{AnimateTrackDataV2, AssignPathAnimationDataV2, AssignPlayerToTrackDataV2, AssignTrackParentDataV2, CustomEventDataV2, CustomEventV2};
 use bs_mapping_data::animation_v3::{AnimateTrackDataV3, AssignPathAnimationDataV3, AssignPlayerToTrackDataV3, AssignTrackParentDataV3, CustomEventDataV3, CustomEventV3};
 use object_data::{ArcData, BombData, ChainData, NoteData, ObjectSource, ObstacleData, ObstacleTextData, Template, TemplatePlacement};
@@ -45,7 +44,7 @@ pub struct EditingData {
     pub elements: Vec<DataElement>,
     pub values: HashMap<String, Value>,
     pub templates: HashMap<String, Template>,
-    pub point_definitions: Option<ahash::HashMap<String, serde_json::Value>>,
+    pub point_definitions: Option<ahash::HashMap<String, ConcretePointDefinition>>,
     pub custom_events: Option<Vec<CustomEvent>>,
     pub runtime_data: RuntimeData,
 }
@@ -74,18 +73,32 @@ pub enum EventLoadError {
     #[error(transparent)]
     ParsingError(#[from] serde_json::Error),
     #[error("Missing track: '{0}'")]
-    MissingTrack(String)
+    MissingTrack(String),
+    #[error("{0}")]
+    TracksLoadError(String),
 }
 
 impl EditingData {
 
+    #[inline]
     pub fn from_beatmap(
         file: &BeatmapFile,
         diff: &BeatmapProjectDiff,
         bpm: f32,
         bpm_regions: Vec<BpmRegion>,
         sample_count: usize,
-        audio: &Arc<Audio<NativeOpenAL>>
+        audio: &Arc<Audio<NativeOpenAL>>,
+    ) -> Self {
+        Self::from_beatmap_with_rate(file, diff, bpm, bpm_regions, sample_count, audio.sample_rate)
+    }
+
+    pub fn from_beatmap_with_rate(
+        file: &BeatmapFile,
+        diff: &BeatmapProjectDiff,
+        bpm: f32,
+        bpm_regions: Vec<BpmRegion>,
+        sample_count: usize,
+        sample_rate: u32,
     ) -> Self {
         let runtime_data = RuntimeData::new(
             diff.njs,
@@ -93,7 +106,7 @@ impl EditingData {
             diff.njs_offset,
             bpm_regions,
             sample_count,
-            audio.sample_rate,
+            sample_rate,
         );
 
         let mut elements = Vec::new();
@@ -717,6 +730,7 @@ impl EditingData {
             }
         }
 
+
         color_notes.sort_by(|a, b| a.beat.total_cmp(&b.beat));
         bomb_notes.sort_by(|a, b| a.beat.total_cmp(&b.beat));
         obstacles.sort_by(|a, b| a.beat.total_cmp(&b.beat));
@@ -852,7 +866,7 @@ impl EditingData {
     fn try_build_tracks_event(
         event: &CustomEvent,
         runtime_data: &mut RuntimeData,
-        point_definitions: &ahash::HashMap<String, serde_json::Value>,
+        point_definitions: &ahash::HashMap<String, ConcretePointDefinition>,
     ) -> Result<(), EventLoadError> {
         let (
             beat,
@@ -883,7 +897,7 @@ impl EditingData {
                     *duration,
                     *easing,
                     Some(*repeat),
-                    Animation::V2(properties.clone()),
+                    Animation::from(properties.clone()),
                     false,
                 )
             }
@@ -906,7 +920,7 @@ impl EditingData {
                     *duration,
                     *easing,
                     None,
-                    Animation::V2(properties.clone()),
+                    Animation::from(properties.clone()),
                     true,
                 )
             }
@@ -930,7 +944,7 @@ impl EditingData {
                     *duration,
                     *easing,
                     Some(*repeat),
-                    Animation::V3(properties.clone()),
+                    Animation::from(properties.clone()),
                     false,
                 )
             }
@@ -953,7 +967,7 @@ impl EditingData {
                     *duration,
                     *easing,
                     None,
-                    Animation::V3(properties.clone()),
+                    Animation::from(properties.clone()),
                     true,
                 )
             }
@@ -962,7 +976,6 @@ impl EditingData {
             },
         };
         let second = runtime_data.beat_to_seconds(beat.unwrap_or(0.));
-        let easing = Functions::from_str(easing.data_name()).unwrap();
 
         for track in tracks {
             let Some(track_key) = runtime_data.tracks_holder
@@ -980,11 +993,10 @@ impl EditingData {
                     track.properties.get(name).map(|p| p.get_type())
                 }.filter(|ty| *ty != WrapBaseValueType::Unknown);
 
-                let point = serde_json::from_str(&serde_json::to_string(property).unwrap()).unwrap();
                 let point_data = match existing {
                     None => None,
-                    Some(existing) => match BasePointDefinition::deserialize(
-                        point,
+                    Some(existing) => match BasePointDefinition::load(
+                        property,
                         existing,
                         &mut runtime_data.base_provider_context,
                         point_definitions,
@@ -992,7 +1004,7 @@ impl EditingData {
                         Ok(p) => Some(p),
                         Err(e) => {
                             tracing::error!(target: DB_DATA, ?e, "Error parsing Custom Event");
-                            return Err(EventLoadError::ParsingError(e));
+                            return Err(EventLoadError::TracksLoadError(e));
                         }
                     }
                 };

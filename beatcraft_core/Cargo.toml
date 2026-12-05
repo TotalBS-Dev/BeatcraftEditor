@@ -17,7 +17,8 @@ java-jni-extras = "0.2.3"
 #}
 
 beatmap-core = { path = "../../BsDataUtils/beatmap_core" }
-bs-mapping-data = { path = "../../BsDataUtils/bs_mapping_data" }
-beatcraft-audiolib = { path = "../beatcraft_audiolib", default-features = false }
+#beatmap-core = { git = "https://github.com/TotalBS-Dev/BsDataUtils" }
+bs-mapping-data = { git = "https://github.com/TotalBS-Dev/BsDataUtils", rev = "edcae67" }
+beatcraft-audiolib = { git = "https://github.com/TotalBS-Dev/BeatcraftEditor", default-features = false }
 slotmap = "1.1.1"
 

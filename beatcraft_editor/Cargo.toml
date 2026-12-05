@@ -15,6 +15,7 @@ mesh-editor = []
 mapper = []
 
 [dependencies]
+# Graphics
 eframe = {
     version = "0.37.0",
     default-features = false,
@@ -28,32 +29,45 @@ eframe = {
 }
 egui = { version = "0.37.0", features = ["serde"] }
 egui_extras = { version = "0.37.0", features = ["all_loaders"] }
-glam = { version = "0.34.3", features = ["bytemuck", "serde"] }
+image = "0.25.10"
 
+# Math and data
+glam = { version = "0.34.3", features = ["bytemuck", "serde"] }
+bytemuck = { version = "1", features = ["derive"] }
+regex = "1.12.3"
+indexmap = { version = "2.13.0", features = ["serde"] }
+num-traits = "0.2.19"
+chrono = "0.4.45"
+bitflags = { version = "2.13.1", features = ["serde"] }
+rand = "0.10.2"
+ahash = "0.8.12"
+parking_lot = "0.13"
+dirs = "7.0.0"
+anyhow = "1"
+thiserror = "2"
+
+# IO
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-parking_lot = "0.13"
-bytemuck = { version = "1", features = ["derive"] }
 rfd = "0.18"
-indexmap = { version = "2.13.0", features = ["serde"] }
-regex = "1.12.3"
-anyhow = "1"
-image = "0.25.10"
-num-traits = "0.2.19"
-dirs = "7.0.0"
-chrono = "0.4.45"
-thiserror = "2"
 clap = { version = "4.6.2", features = ["derive"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 tracing-appender = "0.2.5"
-bitflags = { version = "2.13.1", features = ["serde"] }
-rand = "0.10.2"
+
+# Keybinds
 keybinds = { version = "0.2.0", features = ["serde"] }
+
+# Localizations
 fluent-templates = "0.15.1"
-bs-mapping-data = { path = "../../BsDataUtils/bs_mapping_data" }
-beatcraft_editor_proc = { path = "../beatcraft_editor_proc" }
-beatmap-core = { path = "../../BsDataUtils/beatmap_core", features = ["beatcraft_worldspace"] }
-beatcraft-audiolib = { path = "../beatcraft_audiolib", features = ["spectrogram", "tracing"] }
-ahash = "0.8.12"
+
+# Beat Saber and Beatcraft stuff
+#beatcraft_editor_proc = { path = "../beatcraft_editor_proc" }
+beatcraft_editor_proc = { git = "https://github.com/TotalBS-Dev/BeatcraftEditor" }
+#bs-mapping-data = { path = "../../BsDataUtils/bs_mapping_data" }
+bs-mapping-data = { git = "https://github.com/TotalBS-Dev/BsDataUtils", rev = "edcae67" }
+#beatmap-core = { path = "../../BsDataUtils/beatmap_core", features = ["beatcraft_worldspace"] }
+beatmap-core = { git = "https://github.com/TotalBS-Dev/BsDataUtils" }
+#beatcraft-audiolib = { path = "../beatcraft_audiolib", features = ["spectrogram", "tracing"] }
+beatcraft-audiolib = { git = "https://github.com/TotalBS-Dev/BeatcraftEditor" }
 
