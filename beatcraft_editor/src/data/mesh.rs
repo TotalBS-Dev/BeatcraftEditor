@@ -153,7 +153,7 @@ pub enum TriangleEntry {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct ComputeVertexData {
     pub points: [VertexId; 2],
-    #[serde(default, skip_serializing_if = "Easing::is_default")]
+    #[serde(default, skip_serializing_if = "Easing::is_linear")]
     pub function: Easing,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delta: Option<f32>,
@@ -847,7 +847,7 @@ pub struct SpectrogramData {
     pub level_modifier: f32,
     #[serde(rename = "base-height", skip_serializing_if = "f_is_0")]
     pub base_height: f32,
-    #[serde(skip_serializing_if = "Easing::is_default")]
+    #[serde(skip_serializing_if = "Easing::is_linear")]
     pub easing: Easing,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mirror: Option<Vec4>,
@@ -876,7 +876,7 @@ impl Default for SpectrogramData {
             half_split: true,
             level_modifier: 1.,
             base_height: 1.,
-            easing: Easing::easeLinear,
+            easing: Easing::linear(),
             mirror: None,
         }
     }

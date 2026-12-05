@@ -800,7 +800,7 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 ));
                 let vert = ComputeVertex {
                     points: [(*v1).clone(), (*v2).clone()],
-                    function: Easing::easeLinear,
+                    function: Easing::linear(),
                     delta: Some(0.5),
                     x: None,
                     y: None,

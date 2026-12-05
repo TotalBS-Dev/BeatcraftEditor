@@ -35,7 +35,7 @@ use crate::widgets::bar_slider::BarSlider;
 use crate::widgets::keybind_hint::{Corner, ExtensionAxis, ExtensionCorner, HintItem, KeybindHint, KeybindHintList};
 use crate::widgets::math_values::MathDragValue;
 use beatmap_core::BeatmapController;
-use beatmap_core::beatmap::{ArrowType, GameObject, ObjectType};
+use beatmap_core::beatmap::{ArrowType, GameObject, ObjectType, PrecomputedData};
 use beatmap_core::math::HitBox;
 use beatmap_core::paths::Now;
 use beatmap_core::tracks_rs::time_types::SongTime;
@@ -2917,15 +2917,16 @@ fn draw_map_gl(
                 .map(|(i, x)| (i, ObjectType::ArcHead, x as &dyn GameObjectExt)),
         )
     {
-        let wp = controller.runtime_data.get_player_track_matrix(now, &PlayerObjectTarget::Root)
-            .map(|m| m.inverse())
-            .unwrap_or_default();
+        let wp = match s.state.view_style {
+            ViewStyle::Edit => Mat4::IDENTITY,
+            ViewStyle::Beatcraft { .. } => controller.runtime_data.get_player_track_matrix(now, &PlayerObjectTarget::Root)
+                .map(|m| m.inverse())
+                .unwrap_or_default(),
+        };
 
         if let Some((mat, lifetime)) = match s.state.view_style {
             ViewStyle::Edit => object.animate_simple(wp, now, beatmap.beats_before, beatmap.visible_beat_count, beatmap.beat_spacing, &controller.runtime_data),
-            ViewStyle::Beatcraft { .. } => {
-                object.animate_complex(wp, now, &controller.runtime_data)
-            }
+            ViewStyle::Beatcraft { .. } => object.animate_complex(wp, now, &controller.runtime_data, PrecomputedData::default()),
         } {
             let inst = match s.state.view_style {
                 ViewStyle::Edit => object.get_editor_instance(
@@ -2998,12 +2999,8 @@ fn draw_map_gl(
                     }
                     for link in links {
                         if let Some((mat, lifetime)) = match s.state.view_style {
-                            ViewStyle::Edit => {
-                                link.animate_simple(wp, now, beatmap.beats_before, beatmap.visible_beat_count, beatmap.beat_spacing, &controller.runtime_data)
-                            }
-                            ViewStyle::Beatcraft { .. } => {
-                                link.animate_complex(wp, now, &controller.runtime_data)
-                            }
+                            ViewStyle::Edit => link.animate_simple(wp, now, beatmap.beats_before, beatmap.visible_beat_count, beatmap.beat_spacing, &controller.runtime_data),
+                            ViewStyle::Beatcraft { .. } => link.animate_complex(wp, now, &controller.runtime_data, PrecomputedData::default()),
                         } {
                             if mouse.is_some()
                                 && hit0.is_none()
