@@ -16,7 +16,7 @@ use beatmap_core::tracks_rs::point_definition::base_point_definition::BasePointD
 use beatmap_core::tracks_rs::time_types::{BpmTime, SongTime};
 use bs_mapping_data::v2::{self, ObstacleV2Type, V2Note};
 use bs_mapping_data::{BeatmapFile, BpmRegion, CutDirection};
-use bs_mapping_data::animation::{Animation, ConcretePointDefinition, CustomEvent, PointDefinition};
+use bs_mapping_data::animation::{Animation, PointDefinitionKeyframes, CustomEvent, PointDefinition};
 use bs_mapping_data::animation_v2::{AnimateTrackDataV2, AssignPathAnimationDataV2, AssignPlayerToTrackDataV2, AssignTrackParentDataV2, CustomEventDataV2, CustomEventV2};
 use bs_mapping_data::animation_v3::{AnimateTrackDataV3, AssignPathAnimationDataV3, AssignPlayerToTrackDataV3, AssignTrackParentDataV3, CustomEventDataV3, CustomEventV3};
 use object_data::{ArcData, BombData, ChainData, NoteData, ObjectSource, ObstacleData, ObstacleTextData, Template, TemplatePlacement};
@@ -44,7 +44,7 @@ pub struct EditingData {
     pub elements: Vec<DataElement>,
     pub values: HashMap<String, Value>,
     pub templates: HashMap<String, Template>,
-    pub point_definitions: Option<ahash::HashMap<String, ConcretePointDefinition>>,
+    pub point_definitions: Option<ahash::HashMap<String, PointDefinitionKeyframes>>,
     pub custom_events: Option<Vec<CustomEvent>>,
     pub runtime_data: RuntimeData,
 }
@@ -866,7 +866,7 @@ impl EditingData {
     fn try_build_tracks_event(
         event: &CustomEvent,
         runtime_data: &mut RuntimeData,
-        point_definitions: &ahash::HashMap<String, ConcretePointDefinition>,
+        point_definitions: &ahash::HashMap<String, PointDefinitionKeyframes>,
     ) -> Result<(), EventLoadError> {
         let (
             beat,

@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use beatmap_core::RuntimeData;
 use beatmap_core::tracks_rs::animation::track::{PathPropertiesMap, Track};
 use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
-use bs_mapping_data::animation::{ConcretePointDefinition, PointDefinition};
+use bs_mapping_data::animation::{PointDefinitionKeyframes, PointDefinition};
 
 #[derive(Clone, Debug, Default)]
 pub struct LoopTracker<'l> {
@@ -488,7 +488,7 @@ impl crate::data::map_editing::object_data::CustomData {
         &self,
         values: &HashMap<String, Value>,
         rt: &mut RuntimeData,
-        point_definitions: &ahash::HashMap<String, ConcretePointDefinition>,
+        point_definitions: &ahash::HashMap<String, PointDefinitionKeyframes>,
     ) -> Result<CustomData, ResolveError> {
         let animation = match &self.animation {
             Some(a) => {
@@ -531,7 +531,7 @@ impl crate::data::map_editing::object_data::NoteCustomData {
         &self,
         values: &HashMap<String, Value>,
         rt: &mut RuntimeData,
-        point_definitions: &ahash::HashMap<String, ConcretePointDefinition>,
+        point_definitions: &ahash::HashMap<String, PointDefinitionKeyframes>,
     ) -> Result<NoteCustomData, ResolveError> {
         Ok(NoteCustomData {
             base: self.base.resolve(values, rt, point_definitions)?,
@@ -548,7 +548,7 @@ impl crate::data::map_editing::object_data::BombCustomData {
         &self,
         values: &HashMap<String, Value>,
         rt: &mut RuntimeData,
-        point_definitions: &ahash::HashMap<String, ConcretePointDefinition>,
+        point_definitions: &ahash::HashMap<String, PointDefinitionKeyframes>,
     ) -> Result<BombCustomData, ResolveError> {
         Ok(BombCustomData {
             base: self.base.resolve(values, rt, point_definitions)?,
@@ -562,7 +562,7 @@ impl crate::data::map_editing::object_data::ObstacleCustomData {
         &self,
         values: &HashMap<String, Value>,
         rt: &mut RuntimeData,
-        point_definitions: &ahash::HashMap<String, ConcretePointDefinition>,
+        point_definitions: &ahash::HashMap<String, PointDefinitionKeyframes>,
     ) -> Result<ObstacleCustomData, ResolveError> {
         Ok(ObstacleCustomData {
             base: self.base.resolve(values, rt, point_definitions)?,
@@ -575,7 +575,7 @@ impl crate::data::map_editing::object_data::ChainCustomData {
         &self,
         values: &HashMap<String, Value>,
         rt: &mut RuntimeData,
-        point_definitions: &ahash::HashMap<String, ConcretePointDefinition>,
+        point_definitions: &ahash::HashMap<String, PointDefinitionKeyframes>,
     ) -> Result<ChainCustomData, ResolveError> {
         Ok(ChainCustomData {
             base: self.base.resolve(values, rt, point_definitions)?,
@@ -593,7 +593,7 @@ impl crate::data::map_editing::object_data::ArcCustomData {
         &self,
         values: &HashMap<String, Value>,
         rt: &mut RuntimeData,
-        point_definitions: &ahash::HashMap<String, ConcretePointDefinition>,
+        point_definitions: &ahash::HashMap<String, PointDefinitionKeyframes>,
     ) -> Result<ArcCustomData, ResolveError> {
         Ok(ArcCustomData {
             base: self.base.resolve(values, rt, point_definitions)?,

@@ -62,15 +62,15 @@ keybinds = { version = "0.2.0", features = ["serde"] }
 fluent-templates = "0.15.1"
 
 # Beat Saber and Beatcraft stuff
-beatcraft_editor_proc = { path = "../beatcraft_editor_proc" }
-#beatcraft_editor_proc = { git = "https://github.com/TotalBS-Dev/BeatcraftEditor" }
+#beatcraft_editor_proc = { path = "../beatcraft_editor_proc" }
+beatcraft_editor_proc = { git = "https://github.com/TotalBS-Dev/BeatcraftEditor" }
 
-bs-mapping-data = { path = "../../BsDataUtils/bs_mapping_data" }
-#bs-mapping-data = { git = "https://github.com/TotalBS-Dev/BsDataUtils", rev = "edcae67" }
+#bs-mapping-data = { path = "../../BsDataUtils/bs_mapping_data" }
+bs-mapping-data = { git = "https://github.com/TotalBS-Dev/BsDataUtils" }
 
-beatmap-core = { path = "../../BsDataUtils/beatmap_core", features = ["beatcraft_worldspace"] }
-#beatmap-core = { git = "https://github.com/TotalBS-Dev/BsDataUtils", features = ["beatcraft_worldspace"] }
+#beatmap-core = { path = "../../BsDataUtils/beatmap_core", features = ["beatcraft_worldspace"] }
+beatmap-core = { git = "https://github.com/TotalBS-Dev/BsDataUtils", features = ["beatcraft_worldspace"] }
 
-beatcraft-audiolib = { path = "../beatcraft_audiolib", features = ["spectrogram", "tracing"] }
-#beatcraft-audiolib = { git = "https://github.com/TotalBS-Dev/BeatcraftEditor", features = ["spectrogram", "tracing"] }
+#beatcraft-audiolib = { path = "../beatcraft_audiolib", features = ["spectrogram", "tracing"] }
+beatcraft-audiolib = { git = "https://github.com/TotalBS-Dev/BeatcraftEditor", features = ["spectrogram", "tracing"] }
 
