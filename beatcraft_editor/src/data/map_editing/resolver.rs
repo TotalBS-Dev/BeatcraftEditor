@@ -494,7 +494,7 @@ impl crate::data::map_editing::object_data::CustomData {
             Some(a) => {
                 let mut types = ahash::HashMap::default();
                 types.insert("uninteractable".to_string(), WrapBaseValueType::Float);
-                Some(PathPropertiesMap::load(
+                Some(PathPropertiesMap::from_path_animation(
                     a,
                     &types,
                     &mut rt.base_provider_context,

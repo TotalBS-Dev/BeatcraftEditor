@@ -772,24 +772,10 @@ impl EditingData {
                 }
                 {
                     let beat = beat.unwrap_or_default();
-                    let parent_key = match runtime_data.tracks_holder.get_track_key(parent) {
-                        Some(k) => k,
-                        None => {
-                            let mut track = Track::default();
-                            track.name = parent.to_string();
-                            runtime_data.tracks_holder.add_track(track)
-                        }
-                    };
+                    let parent_key = runtime_data.tracks_holder.get_or_add_named(parent);
 
                     for child in children {
-                        let child_key = match runtime_data.tracks_holder.get_track_key(child) {
-                            Some(k) => k,
-                            None => {
-                                let mut track = Track::default();
-                                track.name = child.to_string();
-                                runtime_data.tracks_holder.add_track(track)
-                            }
-                        };
+                        let child_key = runtime_data.tracks_holder.get_or_add_named(child);
                         let path = track_parents.entry(child_key)
                             .or_insert_with(|| UninitializedPath::new(f32::INFINITY));
                         let _ = path.add(beat, TrackParentPoint { parent: Some(parent_key), wp_stays });
@@ -824,14 +810,7 @@ impl EditingData {
                 }
                 {
                     tracing::debug!(target: DB_DATA, object=?target, "adding player-to-track event");
-                    let parent = match runtime_data.tracks_holder.get_track_key(track) {
-                        Some(k) => k,
-                        None => {
-                            let mut t = Track::default();
-                            t.name = track.to_string();
-                            runtime_data.tracks_holder.add_track(t)
-                        }
-                    };
+                    let parent = runtime_data.tracks_holder.get_or_add_named(track);
                     let path = runtime_data.player_tracks.entry(target.clone()).or_insert_with(|| Path::empty(f32::INFINITY));
                     let _ = path.insert(beat.unwrap_or_default(), PlayerTrackParentPoint { parent: Some(parent) });
                 }
@@ -995,7 +974,7 @@ impl EditingData {
 
                 let point_data = match existing {
                     None => None,
-                    Some(existing) => match BasePointDefinition::load(
+                    Some(existing) => match BasePointDefinition::from_point_def_as_type(
                         property,
                         existing,
                         &mut runtime_data.base_provider_context,
