@@ -3,7 +3,7 @@ use crate::data::map_editing::{EditingData, GlobalEditingData};
 use crate::data::mesh::LightMeshData;
 use crate::editor::{App, EditorContext, HistoryEntry, MINECRAFT_F, RoutineAction, SOURCE_CODE_F, Selection, ViewStyle, setup_fonts};
 use crate::light_mesh::LightMesh;
-use crate::render::{GpuMesh, GridType, InstanceData, MeshDrawCall, Renderer};
+use crate::render::{GameObjectInstanceData, GpuMesh, GridType, InstanceData, MeshDrawCall, Renderer};
 use crate::widgets::ImageCard;
 use crate::{BUTTON_ROW_HEIGHT, ContextScrollExt, DB_AUDIO, DB_DATA, DB_LOGIC, DB_MAIN, MISSING_EDITOR_ICON, RefDuper, UnsafeMutRef, editor, get_data_folder};
 use beatcraft_audiolib::{Audio, AudioError, AudioSystem, NativeOpenAL};
@@ -25,7 +25,7 @@ use self::data::obstacle_font::{HorizontalAlign, ObstacleFont, ObstacleFontData,
 use self::object::GameObjectExt;
 use bs_mapping_data::custom_info_v2::{DifficultyBeatmapCustomDataV2, DifficultySetCustomDataV2};
 use bs_mapping_data::info_v2::{CharacteristicSetV2, DifficultyBeatmapV2};
-use bs_mapping_data::{ArcMidAnchorMode, AudioDataFile, BeatmapFile, Color, CutDirection, InfoFile, MapCharacteristic, MapDifficulty};
+use bs_mapping_data::{ArcMidAnchorMode, AudioDataFile, BeatmapFile, Color, CutDirection, InfoFile, MapCharacteristic, MapDifficulty, SampleBasedBpmRegions};
 
 use crate::beatmap::data::info::{Info, InfoConversionError};
 use crate::beatmap::widgets::cut_direction_selector::{CutDirectionSelector, SelectorLayout};
@@ -34,11 +34,12 @@ use crate::data::map_editing::object_data::ObjectSource;
 use crate::widgets::bar_slider::BarSlider;
 use crate::widgets::keybind_hint::{Corner, ExtensionAxis, ExtensionCorner, HintItem, KeybindHint, KeybindHintList};
 use crate::widgets::math_values::MathDragValue;
-use beatmap_core::BeatmapController;
-use beatmap_core::beatmap::{ArrowType, GameObject, ObjectType, PrecomputedData};
+use beatmap_core::beatmap::{AnimationMode, ArrowType, BeatmapController, ChainNote, GameObject, ObjectDescriptor, ObjectProperties, ObjectType, Precomputed, PrecomputedData, Visitor, CHAIN_LINK_HITBOX, CHAIN_HEAD_HITBOX};
+use beatmap_core::beatmap::timeline::ObjectId;
 use beatmap_core::math::HitBox;
 use beatmap_core::paths::Now;
 use beatmap_core::tracks_rs::time_types::SongTime;
+use beatmap_core::with_object;
 use bs_mapping_data::animation::PlayerObjectTarget;
 
 pub mod data;
@@ -152,7 +153,7 @@ pub struct BeatmapProject {
     pub audio: Option<std::sync::Arc<Audio<NativeOpenAL>>>,
     pub cover_image: Option<PathBuf>,
     pub sets: Vec<BeatmapProjectSet>,
-    pub controller: Option<(BeatmapController<ObjectSource>, EditingData)>,
+    pub controller: Option<(BeatmapController<ObjectSource, Precomputed>, EditingData)>,
 
     pub editor_data_path: Option<PathBuf>,
     pub editor_data: GlobalEditingData,
@@ -1963,7 +1964,7 @@ impl App {
         ui: &mut egui::Ui,
         gl: &glow::Context,
         map: &BeatmapProject,
-        controller: &BeatmapController<ObjectSource>,
+        controller: &BeatmapController<ObjectSource, Precomputed>,
     ) {
         let rect = ui.available_rect_before_wrap();
         self.state.vp_rect = rect;
@@ -2656,11 +2657,11 @@ fn draw_map_diff(app: &mut App, ui: &mut egui::Ui, map: &mut BeatmapProject) {
                                             break 'try_open Err(MapOpeningError::SampleCountNotAvailable);
                                         };
                                         let bpm_regions = match map.audio_info.as_ref() {
-                                            None => Vec::new(),
+                                            None => Default::default(),
                                             Some(info) => {
                                                 let r = info.bpm_regions();
                                                 tracing::debug!(target: DB_DATA, ?r, "Loaded BPM regions:");
-                                                r
+                                                SampleBasedBpmRegions::from_regions(r)
                                             }
                                         };
                                         app.selection = Selection::None;
@@ -2714,20 +2715,20 @@ impl From<ObjectType> for HitTargetType {
     }
 }
 
-pub struct Hit {
+pub struct Hit<T> {
     pub distance: f32,
     pub typ: HitTargetType,
-    pub index: usize,
+    pub id: T,
 }
 
-fn check_collision(
+fn check_collision<T>(
     mat: Mat4,
     hitbox: HitBox,
     ray_pos: Vec3,
     ray_dir: Vec3,
     typ: impl Into<HitTargetType>,
-    index: usize,
-) -> Option<Hit> {
+    id: T,
+) -> Option<Hit<T>> {
     let inv = mat.inverse();
 
     let local_origin = inv.transform_point3(ray_pos);
@@ -2762,12 +2763,40 @@ fn check_collision(
         Some(Hit {
             distance: t_min.max(0.),
             typ: typ.into(),
-            index,
+            id,
         })
     } else {
         None
     }
 }
+
+#[derive(Copy, Clone)]
+struct HitCheckVisitor {
+    transform: Mat4,
+    orig: Vec3,
+    dir: Vec3,
+    t: ObjectType,
+    id: ObjectId,
+    beat_spacing: Option<f32>,
+}
+
+impl<S> Visitor<S> for HitCheckVisitor {
+    type Output = Option<Hit<ObjectId>>;
+    fn visit<G: GameObject<S>>(self, obj: &G) -> Self::Output {
+        let Self { transform, orig, dir, t, id, beat_spacing } = self;
+        check_collision(transform, obj.editor_hitbox(beat_spacing), orig, dir, t, id)
+    }
+}
+
+struct ArrowTypeVisitor;
+impl<S> Visitor<S> for ArrowTypeVisitor {
+    type Output = ArrowType;
+    fn visit<G: GameObject<S>>(self, obj: &G) -> Self::Output {
+        obj.arrow_type()
+    }
+}
+
+const HIGHLIGHT_COLOR: Vec4 = Vec4::splat(1.);
 
 #[allow(clippy::too_many_arguments)]
 fn draw_map_gl(
@@ -2799,7 +2828,7 @@ fn draw_map_gl(
     let mut bomb_instances = Vec::new();
     let mut obstacle_instances = Vec::new();
     let mut chain_head_instances = Vec::new();
-    let mut chain_tail_instances = Vec::new();
+    let mut chain_link_instances = Vec::new();
 
     let mut arrow_instances = Vec::new();
     let mut dot_instances = Vec::new();
@@ -2809,7 +2838,7 @@ fn draw_map_gl(
     let mut bomb_highlights = Vec::new();
     let mut obstacle_highlights = Vec::new();
     let mut chain_head_highlights = Vec::new();
-    let mut chain_tail_highlights = Vec::new();
+    let mut chain_link_highlights = Vec::new();
 
     let mut arrow_highlights = Vec::new();
     let mut dot_highlights = Vec::new();
@@ -2833,7 +2862,7 @@ fn draw_map_gl(
                 ObjectType::BombNote => bomb_sel_filter.insert(*i),
                 ObjectType::Obstacle => obstacle_sel_filter.insert(*i),
                 ObjectType::ChainHead | ObjectType::ChainLink => chain_sel_filter.insert(*i),
-                ObjectType::ArcHead | ObjectType::ArcTail => arc_sel_filter.insert(*i),
+                ObjectType::Arc => arc_sel_filter.insert(*i),
             };
         }
     }
@@ -2864,7 +2893,7 @@ fn draw_map_gl(
                     column: col,
                     index: i,
                 },
-                i,
+                ObjectId::Auxiliary(i as u32),
             ) {
                 hits.push((hit, None));
             }
@@ -2883,193 +2912,366 @@ fn draw_map_gl(
         &mut controller.runtime_data.tracks_holder,
     );
 
-    for (i, t, object) in controller
-        .color_notes
-        .iter()
-        .enumerate()
-        .map(|(i, x)| (i, ObjectType::ColorNote, x as &dyn GameObjectExt))
-        .chain(
-            controller
-                .bomb_notes
-                .iter()
-                .enumerate()
-                .map(|(i, x)| (i, ObjectType::BombNote, x as &dyn GameObjectExt)),
-        )
-        .chain(
-            controller
-                .obstacles
-                .iter()
-                .enumerate()
-                .map(|(i, x)| (i, ObjectType::Obstacle, x as &dyn GameObjectExt)),
-        )
-        .chain(
-            controller
-                .chain_notes
-                .iter()
-                .enumerate()
-                .map(|(i, x)| (i, ObjectType::ChainHead, x as &dyn GameObjectExt)),
-        )
-        .chain(
-            controller
-                .arcs
-                .iter()
-                .enumerate()
-                .map(|(i, x)| (i, ObjectType::ArcHead, x as &dyn GameObjectExt)),
-        )
-    {
-        let wp = match s.state.view_style {
-            ViewStyle::Edit => Mat4::IDENTITY,
-            ViewStyle::Beatcraft { .. } => controller.runtime_data.get_player_track_matrix(now, &PlayerObjectTarget::Root)
-                .map(|m| m.inverse())
-                .unwrap_or_default(),
+    let (wp, animation_mode) = match s.state.view_style {
+        ViewStyle::Edit => (Mat4::IDENTITY, AnimationMode::Linear { beat_spacing: beatmap.beat_spacing, beat_range: (beatmap.beats_before, beatmap.visible_beat_count) }),
+        ViewStyle::Beatcraft { .. } => (controller.runtime_data.get_player_track_matrix(now, &PlayerObjectTarget::Root)
+            .map(|m| m.inverse())
+            .unwrap_or_default(), AnimationMode::Complex),
+    };
+
+    struct ChainCache<'l> {
+        id: ObjectId,
+        head_instance: GameObjectInstanceData,
+        link_instances: &'l mut Vec<GameObjectInstanceData>,
+        link_count: u8,
+        hit: Option<Hit<ObjectId>>,
+    }
+
+    let mut latest_chain = None;
+
+    let mut chain_cache = Vec::with_capacity(15);
+
+    let rd = RefDuper;
+    let controller2 = unsafe { rd.detach_mut_ref(controller) };
+
+    for ObjectDescriptor {
+        properties,
+        color,
+        transform,
+        id,
+        lifetime: _
+    } in controller2.iter_window(wp, now, animation_mode) {
+        let t = properties.object_type();
+
+        let Some(inst) = with_object!(controller, t, id, |obj| {
+            match animation_mode {
+                AnimationMode::Linear { beat_spacing, .. } => obj.get_editor_instance(
+                    Vec4::ZERO,
+                    transform,
+                    color,
+                    properties,
+                    beat_spacing,
+                ),
+                AnimationMode::Complex => obj.get_instance(
+                    Vec4::ZERO,
+                    transform,
+                    color,
+                    properties,
+                )
+            }
+        }) else {
+            tracing::warn!(target: DB_LOGIC, ?id, "invalid object");
+            continue;
         };
 
-        if let Some((mat, lifetime)) = match s.state.view_style {
-            ViewStyle::Edit => object.animate_simple(wp, now, beatmap.beats_before, beatmap.visible_beat_count, beatmap.beat_spacing, &controller.runtime_data),
-            ViewStyle::Beatcraft { .. } => object.animate_complex(wp, now, &controller.runtime_data, PrecomputedData::default()),
-        } {
-            let inst = match s.state.view_style {
-                ViewStyle::Edit => object.get_editor_instance(
-                    Vec4::ZERO,
-                    mat,
-                    lifetime,
-                    &controller.runtime_data,
-                    s.render.renderer.beatmap.beat_spacing,
-                ),
-                ViewStyle::Beatcraft { .. } => {
-                    object.get_instance(Vec4::ZERO, mat, lifetime, &controller.runtime_data)
-                }
-            };
-            if mouse.is_some()
-                && object.upcast_chain_head().is_none()
-                && let Some(hit) =
-                    check_collision(mat, object.editor_hitbox(beat_spacing), orig, dir, t, i)
-            {
-                hits.push((hit, Some((t, inst, None))));
-            }
-            let is_highlighted = match t {
-                ObjectType::ColorNote => {
-                    note_instances.push(inst.into());
-                    if note_sel_filter.contains(&i) {
-                        note_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
-                        true
-                    } else {
-                        false
-                    }
-                }
-                ObjectType::BombNote => {
-                    bomb_instances.push(inst.into());
-                    if bomb_sel_filter.contains(&i) {
-                        bomb_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
-                        true
-                    } else {
-                        false
-                    }
-                }
-                ObjectType::Obstacle => {
-                    obstacle_instances.push(inst.into());
-                    if obstacle_sel_filter.contains(&i) {
-                        obstacle_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
-                        true
-                    } else {
-                        false
-                    }
-                }
-                ObjectType::ChainHead => {
-                    chain_head_instances.push(inst.into());
-                    arrow_instances.push(inst.into());
-                    let Some(chain) = object.upcast_chain_head() else {
-                        unreachable!("only chain note heads are marked as ChainHead")
-                    };
-                    let links = chain.get_links();
-                    let mut hit0 = None;
-                    let mut insts = Vec::with_capacity(links.len() + 1);
-                    let sel = chain_sel_filter.contains(&i);
-                    if mouse.is_some()
-                        && let Some(hit) = check_collision(
-                            mat,
-                            object.editor_hitbox(beat_spacing),
-                            orig,
-                            dir,
-                            t,
-                            i,
-                        )
-                    {
-                        hit0 = Some(hit);
-                    }
-                    for link in links {
-                        if let Some((mat, lifetime)) = match s.state.view_style {
-                            ViewStyle::Edit => link.animate_simple(wp, now, beatmap.beats_before, beatmap.visible_beat_count, beatmap.beat_spacing, &controller.runtime_data),
-                            ViewStyle::Beatcraft { .. } => link.animate_complex(wp, now, &controller.runtime_data, PrecomputedData::default()),
-                        } {
-                            if mouse.is_some()
-                                && hit0.is_none()
-                                && let Some(hit) = check_collision(
-                                    mat,
-                                    link.editor_hitbox(beat_spacing),
-                                    orig,
-                                    dir,
-                                    t,
-                                    i,
-                                )
-                            {
-                                hit0 = Some(hit);
-                            }
-                            let inst = match s.state.view_style {
-                                ViewStyle::Edit => object.get_editor_instance(
-                                    Vec4::ZERO,
-                                    mat,
-                                    lifetime,
-                                    &controller.runtime_data,
-                                    s.render.renderer.beatmap.beat_spacing,
-                                ),
-                                ViewStyle::Beatcraft { .. } => object.get_instance(
-                                    Vec4::ZERO,
-                                    mat,
-                                    lifetime,
-                                    &controller.runtime_data,
-                                ),
-                            };
-                            chain_tail_instances.push(inst.into());
-                            chain_dot_instances.push(inst.into());
-                            if sel {
-                                chain_tail_highlights
-                                    .push(inst.into_data().highlight(Vec4::splat(1.)));
-                                chain_dot_highlights
-                                    .push(inst.into_data().highlight(Vec4::splat(1.)));
-                            }
-                            insts.push(inst);
-                        }
-                    }
-                    if let Some(hit) = hit0 {
-                        hits.push((hit, Some((t, inst, Some(insts)))));
-                    }
-                    if sel {
-                        chain_head_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
-                        arrow_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
-                    }
+        // checks mouse hover on everything except chain notes and their links.
+        let collision = if mouse.is_some()
+            && !matches!(t, ObjectType::ChainHead | ObjectType::ChainLink)
+            && let Some(Some(hit)) = controller.visit(t, id, HitCheckVisitor { transform, orig, dir, t, id, beat_spacing })
+        {
+            hits.push((hit, Some((t, inst, None))));
+            true
+        } else {
+            false
+        };
+        let is_highlighted = match properties {
+            ObjectProperties::ColorNote { .. } => {
+                note_instances.push(inst.into());
+                if note_sel_filter.contains(&id) {
+                    note_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                    true
+                } else {
                     false
                 }
-                _ => false,
-            };
-            match object.arrow_type() {
-                ArrowType::None => {}
-                ArrowType::Arrow => {
-                    arrow_instances.push(inst.into());
-                    if is_highlighted {
-                        arrow_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
-                    }
+            }
+            ObjectProperties::Bomb { .. } => {
+                bomb_instances.push(inst.into());
+                if bomb_sel_filter.contains(&id) {
+                    bomb_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                    true
+                } else {
+                    false
                 }
-                ArrowType::Dot => {
-                    dot_instances.push(inst.into());
-                    if is_highlighted {
-                        dot_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
-                    }
+            }
+            ObjectProperties::Obstacle { .. } => {
+                obstacle_instances.push(inst.into());
+                if obstacle_sel_filter.contains(&id) {
+                    obstacle_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
+                    true
+                } else {
+                    false
                 }
-                ArrowType::ChainDot => chain_dot_instances.push(inst.into()),
+
+            }
+            ObjectProperties::ChainNoteHead { link_count, .. } => {
+                chain_cache.clear();
+
+                let hit = if mouse.is_some() {
+                    check_collision(
+                        transform,
+                        CHAIN_HEAD_HITBOX,
+                        orig, dir, t, id,
+                    )
+                } else { None };
+                latest_chain = Some(ChainCache {
+                    id,
+                    head_instance: inst,
+                    link_instances: &mut chain_cache,
+                    link_count,
+                    hit,
+                });
+
+                chain_head_instances.push(inst.into());
+                if chain_sel_filter.contains(&id) {
+                    chain_head_highlights.push(inst.into());
+                    true
+                } else {
+                    false
+                }
+            }
+            ObjectProperties::ChainNoteLink { .. } => {
+                let cache = latest_chain.as_mut().unwrap();
+                cache.link_instances.push(inst);
+                let head_id = cache.id;
+                if cache.hit.is_none()
+                    && mouse.is_some()
+                {
+                    cache.hit = check_collision(
+                        transform,
+                        CHAIN_LINK_HITBOX,
+                        orig, dir, t, cache.id,
+                    );
+                }
+
+                if cache.link_instances.len() as u8 == cache.link_count {
+
+                    if let Some(hit) = cache.hit.take() {
+                        let links: Vec<_> = cache.link_instances.drain(..).collect();
+                        hits.push((hit, Some((t, cache.head_instance, Some(links)))));
+                    }
+
+                    latest_chain = None;
+                }
+
+                chain_link_instances.push(inst.into());
+                if chain_sel_filter.contains(&head_id) {
+                    chain_link_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                    true
+                } else {
+                    false
+                }
+            }
+            ObjectProperties::Arc { .. } => {
+                // TODO: after Arc shaders are implemented
+                false
+            }
+        };
+
+        match controller.visit(t, id, ArrowTypeVisitor) {
+            None | Some(ArrowType::None) => {}
+            Some(ArrowType::Arrow) => {
+                arrow_instances.push(inst.into());
+                if is_highlighted {
+                    arrow_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                }
+            }
+            Some(ArrowType::Dot) => {
+                dot_instances.push(inst.into());
+                if is_highlighted {
+                    dot_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                }
+            }
+            Some(ArrowType::ChainDot) => {
+                chain_dot_instances.push(inst.into());
+                if is_highlighted {
+                    chain_dot_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                }
             }
         }
+
     }
+
+    // for (i, t, object) in controller
+    //     .color_notes
+    //     .iterate()
+    //     .enumerate()
+    //     .map(|(i, x)| (i, ObjectType::ColorNote, x as &dyn GameObjectExt))
+    //     .chain(
+    //         controller
+    //             .bomb_notes
+    //             .iterate()
+    //             .enumerate()
+    //             .map(|(i, x)| (i, ObjectType::BombNote, x as &dyn GameObjectExt)),
+    //     )
+    //     .chain(
+    //         controller
+    //             .obstacles
+    //             .iterate()
+    //             .enumerate()
+    //             .map(|(i, x)| (i, ObjectType::Obstacle, x as &dyn GameObjectExt)),
+    //     )
+    //     .chain(
+    //         controller
+    //             .chain_notes
+    //             .iterate()
+    //             .enumerate()
+    //             .map(|(i, x)| (i, ObjectType::ChainHead, x as &dyn GameObjectExt)),
+    //     )
+    //     .chain(
+    //         controller
+    //             .arcs
+    //             .iterate()
+    //             .enumerate()
+    //             .map(|(i, x)| (i, ObjectType::Arc, x as &dyn GameObjectExt)),
+    //     )
+    // {
+    //
+    //     if let Some((mat, lifetime)) = match s.state.view_style {
+    //         ViewStyle::Edit => object.animate_simple(wp, now, beatmap.beats_before, beatmap.visible_beat_count, beatmap.beat_spacing, &controller.runtime_data),
+    //         ViewStyle::Beatcraft { .. } => object.animate_complex(wp, now, &controller.runtime_data, &mut PrecomputedData::default()),
+    //     } {
+    //         let inst = match s.state.view_style {
+    //             ViewStyle::Edit => object.get_editor_instance(
+    //                 Vec4::ZERO,
+    //                 mat,
+    //                 lifetime,
+    //                 &controller.runtime_data,
+    //                 s.render.renderer.beatmap.beat_spacing,
+    //             ),
+    //             ViewStyle::Beatcraft { .. } => {
+    //                 object.get_instance(Vec4::ZERO, mat, lifetime, &controller.runtime_data)
+    //             }
+    //         };
+    //         if mouse.is_some()
+    //             && object.upcast_chain_head().is_none()
+    //             && let Some(hit) =
+    //                 check_collision(mat, object.editor_hitbox(beat_spacing), orig, dir, t, i)
+    //         {
+    //             hits.push((hit, Some((t, inst, None))));
+    //         }
+    //         let is_highlighted = match t {
+    //             ObjectType::ColorNote => {
+    //                 note_instances.push(inst.into());
+    //                 if note_sel_filter.contains(&i) {
+    //                     note_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
+    //                     true
+    //                 } else {
+    //                     false
+    //                 }
+    //             }
+    //             ObjectType::BombNote => {
+    //                 bomb_instances.push(inst.into());
+    //                 if bomb_sel_filter.contains(&i) {
+    //                     bomb_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
+    //                     true
+    //                 } else {
+    //                     false
+    //                 }
+    //             }
+    //             ObjectType::Obstacle => {
+    //                 obstacle_instances.push(inst.into());
+    //                 if obstacle_sel_filter.contains(&i) {
+    //                     obstacle_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
+    //                     true
+    //                 } else {
+    //                     false
+    //                 }
+    //             }
+    //             ObjectType::ChainHead => {
+    //                 chain_head_instances.push(inst.into());
+    //                 arrow_instances.push(inst.into());
+    //                 let Some(chain) = object.upcast_chain_head() else {
+    //                     unreachable!("only chain note heads are marked as ChainHead")
+    //                 };
+    //                 let links = chain.links_iter().collect::<Vec<_>>();
+    //                 let mut hit0 = None;
+    //                 let mut insts = Vec::with_capacity(links.len() + 1);
+    //                 let sel = chain_sel_filter.contains(&i);
+    //                 if mouse.is_some()
+    //                     && let Some(hit) = check_collision(
+    //                         mat,
+    //                         object.editor_hitbox(beat_spacing),
+    //                         orig,
+    //                         dir,
+    //                         t,
+    //                         i,
+    //                     )
+    //                 {
+    //                     hit0 = Some(hit);
+    //                 }
+    //                 for link in links {
+    //                     if let Some((mat, lifetime)) = match s.state.view_style {
+    //                         ViewStyle::Edit => link.animate_simple(wp, now, beatmap.beats_before, beatmap.visible_beat_count, beatmap.beat_spacing, &controller.runtime_data),
+    //                         ViewStyle::Beatcraft { .. } => link.animate_complex(wp, now, &controller.runtime_data, &mut PrecomputedData::default()),
+    //                     } {
+    //                         if mouse.is_some()
+    //                             && hit0.is_none()
+    //                             && let Some(hit) = check_collision(
+    //                                 mat,
+    //                                 link.editor_hitbox(beat_spacing),
+    //                                 orig,
+    //                                 dir,
+    //                                 t,
+    //                                 i,
+    //                             )
+    //                         {
+    //                             hit0 = Some(hit);
+    //                         }
+    //                         let inst = match s.state.view_style {
+    //                             ViewStyle::Edit => object.get_editor_instance(
+    //                                 Vec4::ZERO,
+    //                                 mat,
+    //                                 lifetime,
+    //                                 &controller.runtime_data,
+    //                                 s.render.renderer.beatmap.beat_spacing,
+    //                             ),
+    //                             ViewStyle::Beatcraft { .. } => object.get_instance(
+    //                                 Vec4::ZERO,
+    //                                 mat,
+    //                                 lifetime,
+    //                                 &controller.runtime_data,
+    //                             ),
+    //                         };
+    //                         chain_link_instances.push(inst.into());
+    //                         chain_dot_instances.push(inst.into());
+    //                         if sel {
+    //                             chain_link_highlights
+    //                                 .push(inst.into_data().highlight(Vec4::splat(1.)));
+    //                             chain_dot_highlights
+    //                                 .push(inst.into_data().highlight(Vec4::splat(1.)));
+    //                         }
+    //                         insts.push(inst);
+    //                     }
+    //                 }
+    //                 if let Some(hit) = hit0 {
+    //                     hits.push((hit, Some((t, inst, Some(insts)))));
+    //                 }
+    //                 if sel {
+    //                     chain_head_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
+    //                     arrow_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
+    //                 }
+    //                 false
+    //             }
+    //             _ => false,
+    //         };
+    //         match object.arrow_type() {
+    //             ArrowType::None => {}
+    //             ArrowType::Arrow => {
+    //                 arrow_instances.push(inst.into());
+    //                 if is_highlighted {
+    //                     arrow_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
+    //                 }
+    //             }
+    //             ArrowType::Dot => {
+    //                 dot_instances.push(inst.into());
+    //                 if is_highlighted {
+    //                     dot_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
+    //                 }
+    //             }
+    //             ArrowType::ChainDot => chain_dot_instances.push(inst.into()),
+    //         }
+    //     }
+    // }
 
     let m = &s.map_editor.mesh_set.note_mesh;
     let b = &s.map_editor.mesh_set.bomb_mesh;
@@ -3108,7 +3310,7 @@ fn draw_map_gl(
         },
         MeshDrawCall {
             mesh: cl,
-            instances: chain_tail_instances,
+            instances: chain_link_instances,
             wireframe: false,
             cull: true,
             bloomfog: false,
@@ -3204,7 +3406,7 @@ fn draw_map_gl(
         },
         MeshDrawCall {
             mesh: cl,
-            instances: chain_tail_highlights,
+            instances: chain_link_highlights,
             wireframe: false,
             cull: true,
             bloomfog: false,
@@ -3281,7 +3483,7 @@ fn draw_map_gl(
         Hit {
             distance: _,
             typ,
-            index,
+            id,
         },
         object_data,
     )) = hits.first()
@@ -3290,9 +3492,9 @@ fn draw_map_gl(
             HitTargetType::Object(typ) => {
                 if click {
                     if shift && let Selection::BeatmapObject(sel) = &mut s.ref_mut().selection {
-                        sel.push((*typ, *index));
+                        sel.push((*typ, *id));
                     } else {
-                        s.ref_mut().selection = Selection::BeatmapObject(vec![(*typ, *index)]);
+                        s.ref_mut().selection = Selection::BeatmapObject(vec![(*typ, *id)]);
                     }
                 }
             }

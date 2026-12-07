@@ -7,7 +7,7 @@ use crate::data::map_editing::object_data::ObjectSource;
 use crate::render::GameObjectInstanceData;
 
 
-use beatmap_core::beatmap::{Arc, BombNote, ChainNote, ChainNoteLink, ColorNote, GameObject, Obstacle, TrackList};
+use beatmap_core::beatmap::{Arc, BombNote, ChainNote, ChainNoteLink, ColorNote, GameObject, ObjectProperties, Obstacle, TrackList};
 use beatmap_core::*;
 
 pub trait GameObjectExt: GameObject<ObjectSource> {
@@ -15,18 +15,19 @@ pub trait GameObjectExt: GameObject<ObjectSource> {
         &self,
         clipping_plane: Vec4,
         model: Mat4,
-        lifetime: f32,
-        rt: &RuntimeData,
+        color: Vec4,
+        properties: ObjectProperties,
     ) -> GameObjectInstanceData;
     fn get_editor_instance(
         &self,
         clipping_plane: Vec4,
         model: Mat4,
-        lifetime: f32,
-        rt: &RuntimeData,
-        _beat_distance: f32,
+        color: Vec4,
+        properties: ObjectProperties,
+        beat_distance: f32,
     ) -> GameObjectInstanceData {
-        self.get_instance(clipping_plane, model, lifetime, rt)
+        let _ = beat_distance;
+        self.get_instance(clipping_plane, model, color, properties)
     }
 }
 
@@ -35,23 +36,14 @@ impl GameObjectExt for ColorNote<ObjectSource> {
         &self,
         clipping_plane: Vec4,
         model: Mat4,
-        lifetime: f32,
-        rt: &RuntimeData,
+        color: Vec4,
+        properties: ObjectProperties,
     ) -> GameObjectInstanceData {
-        let mut color = self.color.color(&rt.color_scheme);
-        let mut dissolve = self.dissolve;
-        let mut arrow_dissolve = self.dissolve;
-        let tracks = TrackList::from_track_keys(self.tracks(), &rt.tracks_holder, self.animation());
-
-        if let Some(col) = tracks.get_color(lifetime, &rt.base_provider_context) {
-            color = col;
-        }
-        if let Some(dis) = tracks.get_dissolve(lifetime, &rt.base_provider_context) {
-            dissolve = 1. - dis;
-        }
-        if let Some(dis) = tracks.get_arrow_dissolve(lifetime, &rt.base_provider_context) {
-            arrow_dissolve = 1. - dis;
-        }
+        let ObjectProperties::ColorNote {
+            dissolve,
+            arrow_dissolve,
+        } = properties else { unreachable!() };
+        
         GameObjectInstanceData::color_note(
             clipping_plane,
             model,
@@ -69,19 +61,12 @@ impl GameObjectExt for BombNote<ObjectSource> {
         &self,
         clipping_plane: Vec4,
         model: Mat4,
-        lifetime: f32,
-        rt: &RuntimeData,
+        color: Vec4,
+        properties: ObjectProperties,
     ) -> GameObjectInstanceData {
-        let mut color = self.color.color(&rt.color_scheme);
-        let mut dissolve = self.dissolve;
-        let tracks = TrackList::from_track_keys(self.tracks(), &rt.tracks_holder, self.animation());
-
-        if let Some(col) = tracks.get_color(lifetime, &rt.base_provider_context) {
-            color = col;
-        }
-        if let Some(dis) = tracks.get_dissolve(lifetime, &rt.base_provider_context) {
-            dissolve = 1. - dis;
-        }
+        let ObjectProperties::Bomb {
+            dissolve,
+        } = properties else { unreachable!() };
 
         GameObjectInstanceData::bomb_note(
             clipping_plane,
@@ -99,24 +84,13 @@ impl GameObjectExt for Obstacle<ObjectSource> {
         &self,
         clipping_plane: Vec4,
         model: Mat4,
-        lifetime: f32,
-        rt: &RuntimeData,
+        color: Vec4,
+        properties: ObjectProperties,
     ) -> GameObjectInstanceData {
-
-        let mut color = self.color.color(&rt.color_scheme);
-        let mut dissolve = self.dissolve;
-        let mut size = self.size;
-        let tracks = TrackList::from_track_keys(self.tracks(), &rt.tracks_holder, self.animation());
-
-        if let Some(col) = tracks.get_color(lifetime, &rt.base_provider_context) {
-            color = col;
-        }
-        if let Some(dis) = tracks.get_dissolve(lifetime, &rt.base_provider_context) {
-            dissolve = 1. - dis;
-        }
-        if let Some(v3) = tracks.get_scale(lifetime, &rt.base_provider_context) {
-            size *= v3;
-        }
+        let ObjectProperties::Obstacle {
+            dissolve,
+            size,
+        } = properties else { unreachable!() };
 
         GameObjectInstanceData::obstacle(
             clipping_plane,
@@ -131,20 +105,14 @@ impl GameObjectExt for Obstacle<ObjectSource> {
         &self,
         clipping_plane: Vec4,
         model: Mat4,
-        lifetime: f32,
-        rt: &RuntimeData,
+        color: Vec4,
+        properties: ObjectProperties,
         beat_distance: f32,
     ) -> GameObjectInstanceData {
-        let mut color = self.color.color(&rt.color_scheme);
-        let mut dissolve = self.dissolve;
-        let tracks = TrackList::from_track_keys(self.tracks(), &rt.tracks_holder, self.animation());
-
-        if let Some(col) = tracks.get_color(lifetime, &rt.base_provider_context) {
-            color = col;
-        }
-        if let Some(dis) = tracks.get_dissolve(lifetime, &rt.base_provider_context) {
-            dissolve = 1. - dis;
-        }
+        let ObjectProperties::Obstacle {
+            dissolve,
+            size: _,
+        } = properties else { unreachable!() };
 
         GameObjectInstanceData::obstacle(
             clipping_plane,
@@ -162,68 +130,38 @@ impl GameObjectExt for ChainNote<ObjectSource> {
         &self,
         clipping_plane: Vec4,
         model: Mat4,
-        lifetime: f32,
-        rt: &RuntimeData,
+        color: Vec4,
+        properties: ObjectProperties,
     ) -> GameObjectInstanceData {
-        let mut color = self.color.color(&rt.color_scheme);
-        let mut dissolve = self.dissolve;
-        let mut arrow_dissolve = self.dissolve;
-        let tracks = TrackList::from_track_keys(self.tracks(), &rt.tracks_holder, self.animation());
-
-        if let Some(col) = tracks.get_color(lifetime, &rt.base_provider_context) {
-            color = col;
+        match properties {
+            ObjectProperties::ChainNoteHead {
+                dissolve,
+                arrow_dissolve,
+                link_count: _,
+            } => GameObjectInstanceData::color_note(
+                clipping_plane,
+                model,
+                color,
+                dissolve,
+                arrow_dissolve,
+                self.index,
+                Vec4::ZERO,
+            ),
+            ObjectProperties::ChainNoteLink {
+                dissolve,
+                arrow_dissolve,
+            } => GameObjectInstanceData::color_note(
+                clipping_plane,
+                model,
+                color,
+                dissolve,
+                arrow_dissolve,
+                self.index,
+                Vec4::ZERO,
+            ),
+            _ => unreachable!()
         }
-        if let Some(dis) = tracks.get_dissolve(lifetime, &rt.base_provider_context) {
-            dissolve = 1. - dis;
-        }
-        if let Some(dis) = tracks.get_arrow_dissolve(lifetime, &rt.base_provider_context) {
-            arrow_dissolve = 1. - dis;
-        }
-
-        GameObjectInstanceData::color_note(
-            clipping_plane,
-            model,
-            color,
-            dissolve,
-            arrow_dissolve,
-            self.index,
-            Vec4::ZERO,
-        )
-    }
-}
-
-impl GameObjectExt for ChainNoteLink<ObjectSource> {
-    fn get_instance(
-        &self,
-        clipping_plane: Vec4,
-        model: Mat4,
-        lifetime: f32,
-        rt: &RuntimeData,
-    ) -> GameObjectInstanceData {
-        let mut color = self.color.color(&rt.color_scheme);
-        let mut dissolve = self.dissolve;
-        let mut arrow_dissolve = self.dissolve;
-        let tracks = TrackList::from_track_keys(self.tracks(), &rt.tracks_holder, self.animation());
-
-        if let Some(col) = tracks.get_color(lifetime, &rt.base_provider_context) {
-            color = col;
-        }
-        if let Some(dis) = tracks.get_dissolve(lifetime, &rt.base_provider_context) {
-            dissolve = 1. - dis;
-        }
-        if let Some(dis) = tracks.get_arrow_dissolve(lifetime, &rt.base_provider_context) {
-            arrow_dissolve = 1. - dis;
-        }
-
-        GameObjectInstanceData::color_note(
-            clipping_plane,
-            model,
-            color,
-            dissolve,
-            arrow_dissolve,
-            self.index,
-            Vec4::ZERO,
-        )
+        
     }
 }
 
@@ -232,10 +170,10 @@ impl GameObjectExt for Arc<ObjectSource> {
         &self,
         clipping_plane: Vec4,
         model: Mat4,
-        _lifetime: f32,
-        rt: &RuntimeData,
+        color: Vec4,
+        _properties: ObjectProperties,
     ) -> GameObjectInstanceData {
-        GameObjectInstanceData::arc(clipping_plane, model, self.color.color(&rt.color_scheme))
+        GameObjectInstanceData::arc(clipping_plane, model, color)
     }
 }
 

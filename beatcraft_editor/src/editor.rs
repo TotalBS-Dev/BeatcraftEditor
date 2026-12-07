@@ -42,6 +42,8 @@ use beatcraft_audiolib::{AudioSystem, NativeOpenAL};
 use beatmap_core::RuntimeData;
 #[cfg(feature = "mapper")]
 use beatmap_core::beatmap::{BombNote, ChainNote, ColorNote, ObjectType, Obstacle};
+use beatmap_core::beatmap::Precomputed;
+use beatmap_core::beatmap::timeline::{ObjectId, PrecomputedGameObject, Timeline};
 #[cfg(feature = "mapper")]
 use bs_mapping_data::AudioDataFile;
 #[cfg(feature = "mapper")]
@@ -430,7 +432,7 @@ pub enum Selection {
     Vertices(Vec<VertexId>),
     Instances(Vec<usize>),
     #[cfg(feature = "mapper")]
-    BeatmapObject(Vec<(ObjectType, usize)>),
+    BeatmapObject(Vec<(ObjectType, ObjectId)>),
 }
 
 impl Selection {
@@ -898,15 +900,15 @@ pub enum HistoryEntry {
     #[cfg(feature = "mapper")]
     BeatmapAudioData(Box<Option<AudioDataFile>>),
     #[cfg(feature = "mapper")]
-    BeatmapNotes(Vec<ColorNote<ObjectSource>>),
+    BeatmapNotes(Timeline<PrecomputedGameObject<ColorNote<ObjectSource>, ObjectSource>>),
     #[cfg(feature = "mapper")]
-    BeatmapBombs(Vec<BombNote<ObjectSource>>),
+    BeatmapBombs(Timeline<PrecomputedGameObject<BombNote<ObjectSource>, ObjectSource>>),
     #[cfg(feature = "mapper")]
-    BeatmapObstacles(Vec<Obstacle<ObjectSource>>),
+    BeatmapObstacles(Timeline<PrecomputedGameObject<Obstacle<ObjectSource>, ObjectSource>>),
     #[cfg(feature = "mapper")]
-    BeatmapChains(Vec<ChainNote<ObjectSource>>),
+    BeatmapChains(Timeline<PrecomputedGameObject<ChainNote<ObjectSource>, ObjectSource>>),
     #[cfg(feature = "mapper")]
-    BeatmapArcs(Vec<beatmap_core::beatmap::Arc<ObjectSource>>),
+    BeatmapArcs(Timeline<PrecomputedGameObject<beatmap_core::beatmap::Arc<ObjectSource>, ObjectSource>>),
     #[cfg(feature = "mapper")]
     BeatmapRuntimeData(RuntimeData),
 }

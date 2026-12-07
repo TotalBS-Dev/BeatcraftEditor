@@ -5,8 +5,9 @@ use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 use beatcraft_audiolib::{Audio, NativeOpenAL};
 use crate::DB_DATA;
-use beatmap_core::beatmap::{BombNote, ChainNote, ChainNoteLinkData, ColorNote, CutDirectionExt, NoteColor, ObjectColor, Obstacle, RawNoteColor};
-use beatmap_core::{BeatmapController, PlayerTrackParentPoint, RuntimeData, TimeUnit, TrackParentPoint};
+use beatmap_core::beatmap::{BeatmapController, BombNote, ChainNote, ChainNoteLinkData, ColorNote, CutDirectionExt, NoteColor, ObjectColor, Obstacle, Precomputed, RawNoteColor};
+use beatmap_core::{PlayerTrackParentPoint, RuntimeData, TimeUnit, TrackParentPoint};
+use beatmap_core::beatmap::timeline::Timeline;
 use beatmap_core::paths::{Path, Timed, UninitializedPath};
 use beatmap_core::tracks_rs::animation::events::{EventData, EventType};
 use beatmap_core::tracks_rs::animation::track::{PathPropertyHandle, Track, ValuePropertyHandle};
@@ -15,7 +16,7 @@ use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
 use beatmap_core::tracks_rs::point_definition::base_point_definition::BasePointDefinition;
 use beatmap_core::tracks_rs::time_types::{BpmTime, SongTime};
 use bs_mapping_data::v2::{self, ObstacleV2Type, V2Note};
-use bs_mapping_data::{BeatmapFile, BpmRegion, CutDirection};
+use bs_mapping_data::{BeatmapFile, BpmRegion, CutDirection, SampleBasedBpmRegions};
 use bs_mapping_data::animation::{Animation, PointDefinitionKeyframes, CustomEvent, PointDefinition};
 use bs_mapping_data::animation_v2::{AnimateTrackDataV2, AssignPathAnimationDataV2, AssignPlayerToTrackDataV2, AssignTrackParentDataV2, CustomEventDataV2, CustomEventV2};
 use bs_mapping_data::animation_v3::{AnimateTrackDataV3, AssignPathAnimationDataV3, AssignPlayerToTrackDataV3, AssignTrackParentDataV3, CustomEventDataV3, CustomEventV3};
@@ -85,7 +86,7 @@ impl EditingData {
         file: &BeatmapFile,
         diff: &BeatmapProjectDiff,
         bpm: f32,
-        bpm_regions: Vec<BpmRegion>,
+        bpm_regions: SampleBasedBpmRegions,
         sample_count: usize,
         audio: &Arc<Audio<NativeOpenAL>>,
     ) -> Self {
@@ -96,7 +97,7 @@ impl EditingData {
         file: &BeatmapFile,
         diff: &BeatmapProjectDiff,
         bpm: f32,
-        bpm_regions: Vec<BpmRegion>,
+        bpm_regions: SampleBasedBpmRegions,
         sample_count: usize,
         sample_rate: u32,
     ) -> Self {
@@ -524,7 +525,7 @@ impl EditingData {
         &self,
         rng: &mut rand::rngs::ThreadRng,
         mut values: HashMap<String, Value>,
-    ) -> Result<BeatmapController<ObjectSource>, CanonicalizationError> {
+    ) -> Result<BeatmapController<ObjectSource, Precomputed>, CanonicalizationError> {
         let mut runtime_data = self.runtime_data.clone();
         let mut color_notes = Vec::new();
         let mut bomb_notes = Vec::new();
@@ -642,7 +643,7 @@ impl EditingData {
                     let size = Vec3::new(
                         size.x().unwrap_or(width),
                         size.y().unwrap_or(height),
-                        size.z().unwrap_or(duration) * njs * (60. / runtime_data.bpm(TimeUnit::Beat(beat))),
+                        size.z().unwrap_or(duration) * njs * (60. / runtime_data.bpm(TimeUnit::Beat(beat as f64))),
                     );
                     let index = obstacles.len() as u32;
                     obstacles.push(Obstacle {
@@ -832,6 +833,12 @@ impl EditingData {
             .map(|(k, p)| (k, p.finalize()))
             .collect();
 
+        let color_notes = Timeline::from_game_objects_precomputing(color_notes, &runtime_data);
+        let bomb_notes = Timeline::from_game_objects_precomputing(bomb_notes, &runtime_data);
+        let obstacles = Timeline::from_game_objects_precomputing(obstacles, &runtime_data);
+        let chain_notes = Timeline::from_game_objects_precomputing(chain_notes, &runtime_data);
+        let arcs = Timeline::from_game_objects_precomputing(arcs, &runtime_data);
+
         Ok(BeatmapController {
             runtime_data,
             color_notes,
@@ -993,7 +1000,7 @@ impl EditingData {
                     EventType::AnimateTrack(ValuePropertyHandle::new(name))
                 };
                 runtime_data.timeline_coroutine_manager.add_event(
-                    runtime_data.bpm(TimeUnit::Seconds(second)),
+                    runtime_data.bpm(TimeUnit::Second(second as f64)),
                     EventData {
                         raw_duration: BpmTime(duration as f64),
                         easing,

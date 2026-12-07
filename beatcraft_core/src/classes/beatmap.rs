@@ -1,7 +1,7 @@
 #![allow(deprecated)] // TODO: remove when jni updates
 
 use std::ops::{Deref, DerefMut};
-use beatmap_core::BeatmapController as MapController;
+use beatmap_core::beatmap::BeatmapController as MapController;
 
 use glam::Vec3;
 use java_jni_extras::*;
