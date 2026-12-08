@@ -2927,7 +2927,7 @@ fn draw_map_gl(
         hit: Option<Hit<ObjectId>>,
     }
 
-    let mut latest_chain = None;
+    let mut latest_chain: Option<ChainCache> = None;
 
     let mut chain_cache = Vec::with_capacity(15);
 
@@ -2941,9 +2941,16 @@ fn draw_map_gl(
         id,
         lifetime: _
     } in controller2.iter_window(wp, now, animation_mode) {
-        let t = properties.object_type();
 
-        let Some(inst) = with_object!(controller, t, id, |obj| {
+        let (t, inst_id) = latest_chain
+            .as_ref()
+            .map(|c| {
+                tracing::debug!(target: DB_LOGIC, "using chain head id.");
+                (ObjectType::ChainHead, c.id)
+            })
+            .unwrap_or((properties.object_type(), id));
+
+        let Some(inst) = with_object!(controller, t, inst_id, |obj| {
             match animation_mode {
                 AnimationMode::Linear { beat_spacing, .. } => obj.get_editor_instance(
                     Vec4::ZERO,
@@ -2965,15 +2972,12 @@ fn draw_map_gl(
         };
 
         // checks mouse hover on everything except chain notes and their links.
-        let collision = if mouse.is_some()
+        if mouse.is_some()
             && !matches!(t, ObjectType::ChainHead | ObjectType::ChainLink)
             && let Some(Some(hit)) = controller.visit(t, id, HitCheckVisitor { transform, orig, dir, t, id, beat_spacing })
         {
             hits.push((hit, Some((t, inst, None))));
-            true
-        } else {
-            false
-        };
+        }
         let is_highlighted = match properties {
             ObjectProperties::ColorNote { .. } => {
                 note_instances.push(inst.into());
@@ -3054,8 +3058,10 @@ fn draw_map_gl(
                 }
 
                 chain_link_instances.push(inst.into());
+                chain_dot_instances.push(inst.into());
                 if chain_sel_filter.contains(&head_id) {
                     chain_link_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                    chain_dot_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
                     true
                 } else {
                     false
@@ -3082,10 +3088,7 @@ fn draw_map_gl(
                 }
             }
             Some(ArrowType::ChainDot) => {
-                chain_dot_instances.push(inst.into());
-                if is_highlighted {
-                    chain_dot_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
-                }
+                // skip; handled earlier manually
             }
         }
 
