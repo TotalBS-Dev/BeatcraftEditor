@@ -14,6 +14,7 @@ in vec3 worldPos;
 in vec3 v_local_pos;
 flat in vec4 v_slice;
 flat in float v_dissolve;
+in vec4 v_arc;
 
 uniform int passType;
 uniform sampler2D u_texture;
@@ -160,12 +161,54 @@ vec4 blendColors(vec4 bgColor, vec4 fgColor) {
     return vec4(outRGB, outAlpha);
 }
 
+void shade_arc() {
+    float across = abs(v_uv.x * 2.0 - 1.0);
+    float metres = v_uv.y;
+    float total = v_arc.y;
+    float fade = v_arc.z;
+
+    float mask = 1.0 - smoothstep(0.6, 1.0, across);
+    float core = 1.0 - smoothstep(0.0, 0.4, across);
+    vec3  rgb = mix(v_color.rgb, vec3(1.0), core * 0.35);
+    float a = mask * fade * v_color.a;
+
+    if (passType == PASS_HIGHLIGHT) {
+        if (mask < 0.5) discard;
+        fragColor = v_color;
+        return;
+    }
+
+    float noise = (cnoise(vec3(metres * 4.0, v_uv.x * 4.0, float(v_index))) + 1.0) * 0.5;
+    if (v_dissolve > noise) discard;
+    if (a < 0.02) discard;
+
+    vec4 col = vec4(rgb * a, a);
+
+    if (u_render_mode == MODE_EDITOR) { fragColor = col; return; }
+
+    float fadeHeight = clamp((v_pos.y - u_fog.x) / (u_fog.y - u_fog.x), 0.0, 1.0);
+
+    if (passType == PASS_NORMAL) {
+        vec4 fog = texture(u_bloomfog, (screenUV.xy / (-screenUV.z * 4.0)) + 0.5);
+        fragColor = lerpColor(col * fadeHeight, fog * a, clampF(abs(screenUV.z)));
+    } else if (passType == PASS_BLOOM) {
+        vec2 uv = (screenUV.xy / (-screenUV.z * 2)) + 0.5;
+        if (texture(u_depth, uv).r < gl_FragCoord.z - 0.000001) discard;
+        fragColor = col * fadeHeight;
+    } else if (passType == PASS_BLOOMFOG) {
+        fragColor = col;
+    } else {
+        discard;
+    }
+}
+
 void shade() {
     bool overrideBlack = (v_flags & (1 << FLAG_OVERRIDE_BLACK_BIT)) != 0;
     if (u_render_mode == MODE_EDITOR_WIREFRAME) {
         fragColor = vec4(vec3(0.4), 0.4);
         return;
     }
+    if (v_material == MAT_ARC) { shade_arc(); return; }
     if (v_material == MAT_OBSTACLE && (v_flags & 0xF) != 0
         && v_uv.x > 0.5 && length(v_uv - 0.5) > 0.5) discard;
     if (v_style == STYLE_CIRCLE) {

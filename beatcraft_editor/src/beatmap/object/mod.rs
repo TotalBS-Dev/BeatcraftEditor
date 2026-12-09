@@ -7,8 +7,7 @@ use crate::data::map_editing::object_data::ObjectSource;
 use crate::render::GameObjectInstanceData;
 
 
-use beatmap_core::beatmap::{Arc, BombNote, ChainNote, ChainNoteLink, ColorNote, GameObject, ObjectProperties, Obstacle, TrackList};
-use beatmap_core::*;
+use beatmap_core::beatmap::{Arc, BombNote, ChainNote, ColorNote, GameObject, ObjectProperties, Obstacle};
 
 pub trait GameObjectExt: GameObject<ObjectSource> {
     fn get_instance(
@@ -171,9 +170,43 @@ impl GameObjectExt for Arc<ObjectSource> {
         clipping_plane: Vec4,
         model: Mat4,
         color: Vec4,
-        _properties: ObjectProperties,
+        properties: ObjectProperties,
     ) -> GameObjectInstanceData {
-        GameObjectInstanceData::arc(clipping_plane, model, color)
+        let ObjectProperties::Arc { points, fade_cutoff, tail_rotation_offset } = properties else {
+            unreachable!()
+        };
+        let points = Self::transform_points(model, tail_rotation_offset, points);
+        GameObjectInstanceData::arc(
+            clipping_plane,
+            model,
+            color,
+            points,
+            0.,
+            0,
+            fade_cutoff / 2.,
+        )
+    }
+    fn get_editor_instance(
+        &self,
+        clipping_plane: Vec4,
+        model: Mat4,
+        color: Vec4,
+        properties: ObjectProperties,
+        _beat_distance: f32,
+    ) -> GameObjectInstanceData {
+        let ObjectProperties::Arc { points, fade_cutoff, tail_rotation_offset } = properties else {
+            unreachable!()
+        };
+        let points = Self::transform_points(model, tail_rotation_offset, points);
+        GameObjectInstanceData::arc(
+            clipping_plane,
+            model,
+            color,
+            points,
+            0.,
+            0,
+            fade_cutoff / 2.,
+        )
     }
 }
 

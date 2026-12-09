@@ -29,7 +29,7 @@ layout(location = 15) in vec4  c7;
 
 // Overrides:
 // ColorNote/Bomb/Arrow/Dot/Obstacle
-// c0: color
+// c0: color(vec4)
 // c1: /,/,/,/
 // c2: /,/,/,/
 // c3: /,/,/,/
@@ -37,6 +37,16 @@ layout(location = 15) in vec4  c7;
 // c5: wall-size(vec3),/
 // c6: dissolve,index,arrow_dissolve,/
 // c7: cut-plane(vec4)
+//
+// Arc:
+// c0: color(vec4)
+// c1: head-control(vec3),/
+// c2: midpoint(vec3),/
+// c3: tail-control(vec3),/
+// c4: tail(vec3),/
+// c5: /,/,/,fade_distance
+// c6: dissolve,index,/,/
+// c7: /,/,/,/
 
 struct BillboardDesc {
     vec4 origin;
@@ -70,6 +80,7 @@ out vec3 worldPos;
 out vec3 v_local_pos;
 flat out vec4 v_slice;
 flat out float v_dissolve;
+out vec4 v_arc;
 
 const int MAT_SOLID             = 0;
 const int MAT_SOLID_LIGHT       = 1;
@@ -119,6 +130,37 @@ const vec3 EDGE_DIR[12] = vec3[12](
         vec3(0,0,1), vec3(0,0,1), vec3(0,0,1), vec3(0,0,1)
 );
 const float EDGE_HALF_WIDTH = 0.04;
+
+vec3 bezier4(vec3 p1, vec3 p2, vec3 p3, vec3 p4, float t) {
+    float u = 1.0 - t;
+    float u2 = u*u;
+    float u3 = u2*u;
+    float t2 = t*t;
+    float t3 = t2*t;
+    float t4 = t2*t2;
+    return 4.0*u3*t*p1 + 6.0*u2*t2*p2 + 4.0*u*t3*p3 + t4*p4;
+}
+
+vec3 bezier4_direction(vec3 p1, vec3 p2, vec3 p3, vec3 p4, float t) {
+    float u = 1.0 - t;
+    float u2 = u*u;
+    float u3 = u2*u;
+    float t2 = t*t;
+    float t3 = t2*t;
+    return 4.0 * (u3*p1 + 3.0*u2*t*(p2 - p1) + 3.0*u*t2*(p3 - p2) + t3*(p4 - p3));
+}
+
+float arc_len(vec3 p1, vec3 p2, vec3 p3, vec3 p4, float t) {
+    const int N = 24;
+    vec3 prev = vec3(0.0);
+    float len = 0.0;
+    for (int i = 1; i <= N; i++) {
+        vec3 p = bezier4(p1, p2, p3, p4, t * float(i) / float(N));
+        len += distance(p, prev);
+        prev = p;
+    }
+    return len;
+}
 
 void main() {
     vec3 in_position = in_position_u.xyz;
@@ -246,6 +288,41 @@ void main() {
         } else {
             v_color = vec4(c0.xyz, 0.1);
         }
+    } else if (v_material == MAT_ARC) {
+        vec3 p1 = c1.xyz, p2 = c2.xyz, p3 = c3.xyz, p4 = c4.xyz;
+        float t = in_position_u.w;
+        float side = in_position_u.x;
+
+        vec3 c = bezier4(p1, p2, p3, p4, t);
+        vec3 d = bezier4_direction(p1, p2, p3, p4, t);
+        if (dot(d, d) < 1e-8) d = bezier4_direction(p1, p2, p3, p4, clamp(t, 0.02, 0.98));
+        if (dot(d, d) < 1e-8) d = vec3(0.0, 0.0, 1.0);
+
+        mat3 m = mat3(instance_model);
+        vec3 center = (instance_model * vec4(c, 1.0)).xyz;
+        vec3 axis = normalize(m * d);
+
+        vec3 camera_pos = (u_camera_pos * vec4(vec3(0.0), 1.0)).xyz;
+        vec3 to_cam = normalize(camera_pos - center);
+        vec3 across = cross(to_cam, axis);
+        across = (length(across) > 1e-4) ? normalize(across) : normalize(m * vec3(1.0, 0.0, 0.0));
+
+        float half_width = c6.z * 0.5;
+        pos = vec4(center + across * side * half_width, 1.0);
+
+        v_color = c0;
+        v_dissolve = c6.x;
+        v_index = floatBitsToInt(c6.y);
+
+        float len_here  = arc_len(p1, p2, p3, p4, t);
+        float len_total = arc_len(p1, p2, p3, p4, 1.0);
+        in_uv = vec2(side * 0.5 + 0.5, len_here);
+
+        float fade = 1.0;
+        if (c5.w > 0.0) {
+            fade = 1.0 - smoothstep(c5.w * 0.75, c5.w, distance(center, camera_pos));
+        }
+        v_arc = vec4(t, len_total, fade, 0.0);
     }
 
     if (passType == PASS_HIGHLIGHT) {

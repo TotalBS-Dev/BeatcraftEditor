@@ -209,12 +209,15 @@ pub struct ArcData {
     pub x: F32Value,
     pub y: F32Value,
     pub head_ctrl_magnitude: F32Value,
-    pub lane_rotation_deg: F32Value,
+    pub head_lane_rotation_deg: F32Value,
+
     pub tail_beat: F32Value,
     pub tail_cut_direction: CutDirectionValue,
     pub tx: F32Value,
     pub ty: F32Value,
     pub tail_ctrl_magnitude: F32Value,
+    pub tail_lane_rotation_deg: F32Value,
+
     pub mid_anchor_mode: ArcMidAnchorModeValue,
     pub note_type: NoteTypeValue,
     pub custom_data: CustomData,

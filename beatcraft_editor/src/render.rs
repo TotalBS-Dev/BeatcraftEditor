@@ -42,7 +42,7 @@ pub struct GameObjectInstanceData {
     pub color: Vec4,
     _r0: [Vec4; 4],
     pub wall_size: Vec3,
-    _r1: f32,
+    pub arc_fade_distance: f32,
     pub dissolve: f32,
     pub index: u32, // gets sent to gpu as bit-reinterpreted f32
     /// for the arrow dissolve when this is returned as a Note data
@@ -118,7 +118,7 @@ impl GameObjectInstanceData {
             color,
             _r0: Default::default(),
             wall_size,
-            _r1: Default::default(),
+            arc_fade_distance: Default::default(),
             dissolve,
             index,
             dissolve2: 0.,
@@ -142,7 +142,7 @@ impl GameObjectInstanceData {
             color,
             _r0: Default::default(),
             wall_size: Vec3::ZERO,
-            _r1: Default::default(),
+            arc_fade_distance: Default::default(),
             dissolve,
             index,
             dissolve2: arrow_dissolve,
@@ -181,17 +181,25 @@ impl GameObjectInstanceData {
         )
     }
 
-    pub fn arc(clipping_plane: Vec4, model: Mat4, color: Vec4) -> Self {
+    pub fn arc(
+        clipping_plane: Vec4,
+        model: Mat4,
+        color: Vec4,
+        ctrl: [Vec3; 4],
+        dissolve: f32,
+        index: u32,
+        fade_distance: f32,
+    ) -> Self {
         Self {
             clipping_plane,
             model,
             color,
-            _r0: Default::default(),
+            _r0: ctrl.map(|v| v.extend(0.)),
             wall_size: Vec3::ZERO,
-            _r1: Default::default(),
-            dissolve: 0.,
-            index: 0,
-            dissolve2: 0.,
+            arc_fade_distance: fade_distance,
+            dissolve,
+            index,
+            dissolve2: 0.2, // arc thickness
             _r2: Default::default(),
             cut_plane: Vec4::ZERO,
         }
@@ -459,6 +467,28 @@ impl GpuMesh {
             );
             mesh
         }
+    }
+
+    pub fn arc_ribbon(gl: &glow::Context, segments: usize) -> Self {
+        let mut position_us = Vec::with_capacity(segments * 6);
+        let mut normal_vs = Vec::with_capacity(segments * 6);
+        let mut material_data = Vec::with_capacity(segments * 6);
+
+        for s in 0..segments {
+            let vert = |c: usize| {
+                let side = (c & 1) as f32 * 2. - 1.;
+                let t = (s + (c >> 1)) as f32 / segments as f32;
+                (Vec4::new(side, 0., 0., t), Vec4::new(0., 0., 1., 0.))
+            };
+            for c in [0usize, 1, 2, 1, 2, 3] {
+                let (pos_u, norm_v) = vert(c);
+                position_us.push(pos_u);
+                normal_vs.push(norm_v);
+                material_data.push(IVec3::new(0, MaterialType::Arc as i32, 0));
+            }
+        }
+
+        Self::new(gl, &position_us, &normal_vs, &material_data, &[], &[])
     }
 
     pub fn draw_tris(

@@ -1,4 +1,4 @@
-use beatmap_core::beatmap::{ArcCustomData, BombCustomData, ChainCustomData, CustomData, NoteColor, NoteCustomData, ObstacleCustomData};
+use beatmap_core::beatmap::{BombCustomData, ChainCustomData, CustomData, NoteColor, NoteCustomData, ObstacleCustomData};
 use bs_mapping_data::custom_data::{OptVec2, OptVec3, OptVec4};
 use bs_mapping_data::{ArcMidAnchorMode, Color, CutDirection};
 use glam::Vec4;
@@ -8,6 +8,7 @@ use beatmap_core::RuntimeData;
 use beatmap_core::tracks_rs::animation::track::{PathPropertiesMap, Track};
 use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
 use bs_mapping_data::animation::{PointDefinitionKeyframes, PointDefinition};
+use crate::data::map_editing::values::ArcMidAnchorModeValue;
 
 #[derive(Clone, Debug, Default)]
 pub struct LoopTracker<'l> {
@@ -588,23 +589,16 @@ impl crate::data::map_editing::object_data::ChainCustomData {
     }
 }
 
-impl crate::data::map_editing::object_data::ArcCustomData {
-    pub fn resolve(
-        &self,
-        values: &HashMap<String, Value>,
-        rt: &mut RuntimeData,
-        point_definitions: &ahash::HashMap<String, PointDefinitionKeyframes>,
-    ) -> Result<ArcCustomData, ResolveError> {
-        Ok(ArcCustomData {
-            base: self.base.resolve(values, rt, point_definitions)?,
-        })
-    }
-}
-
 impl From<CutDirection> for BaseValue {
     fn from(value: CutDirection) -> Self {
         let value: u8 = value.into();
         Self::I32(value as i32)
+    }
+}
+
+impl From<ArcMidAnchorMode> for ArcMidAnchorModeValue {
+    fn from(value: ArcMidAnchorMode) -> Self {
+        Self::Mode(value)
     }
 }
 

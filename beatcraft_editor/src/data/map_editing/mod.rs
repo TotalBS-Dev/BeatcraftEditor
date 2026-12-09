@@ -10,14 +10,14 @@ use beatmap_core::{PlayerTrackParentPoint, RuntimeData, TimeUnit, TrackParentPoi
 use beatmap_core::beatmap::timeline::Timeline;
 use beatmap_core::paths::{Path, Timed, UninitializedPath};
 use beatmap_core::tracks_rs::animation::events::{EventData, EventType};
-use beatmap_core::tracks_rs::animation::track::{PathPropertyHandle, Track, ValuePropertyHandle};
+use beatmap_core::tracks_rs::animation::track::{PathPropertyHandle, ValuePropertyHandle};
 use beatmap_core::tracks_rs::animation::tracks_holder::TrackKey;
 use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
 use beatmap_core::tracks_rs::point_definition::base_point_definition::BasePointDefinition;
 use beatmap_core::tracks_rs::time_types::{BpmTime, SongTime};
 use bs_mapping_data::v2::{self, ObstacleV2Type, V2Note};
-use bs_mapping_data::{BeatmapFile, BpmRegion, CutDirection, SampleBasedBpmRegions};
-use bs_mapping_data::animation::{Animation, PointDefinitionKeyframes, CustomEvent, PointDefinition};
+use bs_mapping_data::{BeatmapFile, CutDirection, SampleBasedBpmRegions};
+use bs_mapping_data::animation::{Animation, PointDefinitionKeyframes, CustomEvent};
 use bs_mapping_data::animation_v2::{AnimateTrackDataV2, AssignPathAnimationDataV2, AssignPlayerToTrackDataV2, AssignTrackParentDataV2, CustomEventDataV2, CustomEventV2};
 use bs_mapping_data::animation_v3::{AnimateTrackDataV3, AssignPathAnimationDataV3, AssignPlayerToTrackDataV3, AssignTrackParentDataV3, CustomEventDataV3, CustomEventV3};
 use object_data::{ArcData, BombData, ChainData, NoteData, ObjectSource, ObstacleData, ObstacleTextData, Template, TemplatePlacement};
@@ -110,7 +110,29 @@ impl EditingData {
             sample_rate,
         );
 
-        let mut elements = Vec::new();
+        let mut elements = Vec::with_capacity(
+            match file {
+                BeatmapFile::V2(v2) => {
+                    v2.notes.len()
+                        + v2.obstacles.len()
+                        + v2.arcs.len()
+                },
+                BeatmapFile::V3(v3) => {
+                    v3.color_notes.len()
+                        + v3.bomb_notes.len()
+                        + v3.obstacles.len()
+                        + v3.chains.len()
+                        + v3.arcs.len()
+                },
+                BeatmapFile::V4(v4) => {
+                    v4.color_notes.len()
+                        + v4.bomb_notes.len()
+                        + v4.obstacles.len()
+                        + v4.chains.len()
+                        + v4.arcs.len()
+                }
+            }
+        );
         let mut point_definitions = None;
         let mut custom_events = None;
 
@@ -223,6 +245,46 @@ impl EditingData {
                         custom_data: (&obst.custom_data).into(),
                     }));
                 }
+                for arc in v2.arcs.iter() {
+                    let note_type = arc.color.into();
+                    let beat = arc.head_beat;
+                    let t_beat = arc.tail_beat;
+                    let mut lane_rotation_deg = 0;
+                    let mut tail_lane_rotation = 0;
+                    let mb = beat.max(t_beat);
+                    for rot in rotations.iter() {
+                        if rot.beat > mb {
+                            break;
+                        }
+                        if (rot.beat < beat)
+                            || (rot.beat == beat && rot.execution_time.is_early())
+                        {
+                            lane_rotation_deg += rot.rotation_angle.get_degrees();
+                        }
+                        if (rot.beat < t_beat)
+                            || (rot.beat == t_beat && rot.execution_time.is_early())
+                        {
+                            tail_lane_rotation += rot.rotation_angle.get_degrees();
+                        }
+                    }
+                    elements.push(DataElement::Arc(ArcData {
+                        beat: beat.into(),
+                        cut_direction: arc.head_cut_direction.into(),
+                        x: arc.head_line_index.into(),
+                        y: arc.head_line_layer.into(),
+                        head_ctrl_magnitude: arc.head_ctrl_magnitude.into(),
+                        head_lane_rotation_deg: lane_rotation_deg.into(),
+                        tail_beat: t_beat.into(),
+                        tail_cut_direction: arc.tail_cut_direction.into(),
+                        tx: arc.tail_line_index.into(),
+                        ty: arc.tail_line_layer.into(),
+                        tail_ctrl_magnitude: arc.tail_ctrl_magnitude.into(),
+                        tail_lane_rotation_deg: tail_lane_rotation.into(),
+                        mid_anchor_mode: arc.mid_anchor_mode.into(),
+                        note_type,
+                        custom_data: Default::default(),
+                    }))
+                }
             }
             BeatmapFile::V3(v3) => {
                 let mut fake_notes: &[_] = &[];
@@ -269,7 +331,8 @@ impl EditingData {
                         if rot.beat > mb {
                             break;
                         }
-                        if (rot.beat < beat) || (rot.beat == beat && rot.execution_time.is_early())
+                        if (rot.beat < beat)
+                            || (rot.beat == beat && rot.execution_time.is_early())
                         {
                             lane_rotation_deg += rot.rotation;
                         }
@@ -396,6 +459,48 @@ impl EditingData {
                         custom_data: (&obst.custom_data).into(),
                     }));
                 }
+                for arc in v3.arcs
+                    .iter()
+                {
+                    let note_type = arc.color.into();
+                    let beat = arc.head_beat;
+                    let t_beat = arc.tail_beat;
+                    let mut lane_rotation_deg = 0.;
+                    let mut tail_lane_rotation = 0.;
+                    let mb = beat.max(t_beat);
+                    for rot in rotations.iter() {
+                        if rot.beat > mb {
+                            break;
+                        }
+                        if (rot.beat < beat)
+                            || (rot.beat == beat && rot.execution_time.is_early())
+                        {
+                            lane_rotation_deg += rot.rotation;
+                        }
+                        if (rot.beat < t_beat)
+                            || (rot.beat == t_beat && rot.execution_time.is_early())
+                        {
+                            tail_lane_rotation += rot.rotation
+                        }
+                    }
+                    elements.push(DataElement::Arc(ArcData {
+                        beat: beat.into(),
+                        cut_direction: arc.head_cut_direction.into(),
+                        x: arc.head_line_index.into(),
+                        y: arc.head_line_layer.into(),
+                        head_ctrl_magnitude: arc.head_ctrl_magnitude.into(),
+                        head_lane_rotation_deg: lane_rotation_deg.into(),
+                        tail_beat: t_beat.into(),
+                        tail_cut_direction: arc.tail_cut_direction.into(),
+                        tx: arc.tail_line_index.into(),
+                        ty: arc.tail_line_layer.into(),
+                        tail_ctrl_magnitude: arc.tail_ctrl_magnitude.into(),
+                        tail_lane_rotation_deg: tail_lane_rotation.into(),
+                        mid_anchor_mode: arc.mid_anchor_mode.into(),
+                        note_type,
+                        custom_data: Default::default(),
+                    }))
+                }
             }
             BeatmapFile::V4(v4) => {
                 let mut chain_masks = Vec::with_capacity(v4.chains.len());
@@ -479,7 +584,7 @@ impl EditingData {
                 }
                 for obst in v4.obstacles.iter() {
                     let Some(data) = v4.obstacles_data.get(obst.metadata_index as usize) else {
-                        tracing::warn!(target: DB_DATA, "obstacle references invalid obstcale data index: {}", obst.metadata_index);
+                        tracing::warn!(target: DB_DATA, "obstacle references invalid obstacle data index: {}", obst.metadata_index);
                         continue;
                     };
                     elements.push(DataElement::Obstacle(ObstacleData {
@@ -493,6 +598,38 @@ impl EditingData {
                         fake: false.into(),
                         custom_data: Default::default(),
                     }));
+                }
+                for arc in v4.arcs.iter() {
+                    let Some(arc_data) = v4.arcs_data.get(arc.metadata_index as usize) else {
+                        tracing::warn!(target: DB_DATA, "arc references invalid arc data index: {}", arc.metadata_index);
+                        continue;
+                    };
+                    let Some(head_data) = v4.color_notes_data.get(arc.head_note_metadata_index as usize) else {
+                        tracing::warn!(target: DB_DATA, "arc references invalid note data index: {}", arc.head_note_metadata_index);
+                        continue;
+                    };
+                    let Some(tail_data) = v4.color_notes_data.get(arc.tail_note_metadata_index as usize) else {
+                        tracing::warn!(target: DB_DATA, "arc references invalid note data index: {}", arc.tail_note_metadata_index);
+                        continue;
+                    };
+
+                    elements.push(DataElement::Arc(ArcData {
+                        beat: arc.head_beat.into(),
+                        cut_direction: head_data.cut_direction.into(),
+                        x: head_data.line_index.into(),
+                        y: head_data.line_layer.into(),
+                        head_ctrl_magnitude: arc_data.head_ctrl_magnitude.into(),
+                        head_lane_rotation_deg: arc.head_rotation_lane.into(),
+                        tail_beat: arc.tail_beat.into(),
+                        tail_cut_direction: tail_data.cut_direction.into(),
+                        tx: tail_data.line_index.into(),
+                        ty: tail_data.line_layer.into(),
+                        tail_ctrl_magnitude: arc_data.tail_ctrl_magnitude.into(),
+                        tail_lane_rotation_deg: arc.tail_rotation_lane.into(),
+                        mid_anchor_mode: arc_data.mid_anchor_mode.into(),
+                        note_type: head_data.color.into(),
+                        custom_data: Default::default(),
+                    }))
                 }
             }
         }
@@ -725,7 +862,32 @@ impl EditingData {
                         custom_data: chain_data.custom_data.resolve(&values, &mut runtime_data, point_definitions)?,
                     })
                 }
-                DataElement::Arc(_arc_data) => todo!(),
+                DataElement::Arc(arc_data) => {
+                    let mut color = arc_data
+                        .note_type
+                        .resolve(&values, Default::default())?;
+                    arcs.push(beatmap_core::beatmap::Arc {
+                        head_beat: arc_data.beat.resolve(&values, Default::default())?,
+                        tail_beat: arc_data.tail_beat.resolve(&values, Default::default())?,
+                        head_cut_direction: arc_data.cut_direction.resolve(&values, Default::default())?,
+                        tail_cut_direction: arc_data.tail_cut_direction.resolve(&values, Default::default())?,
+                        head_lane_rotation_deg: arc_data.head_lane_rotation_deg.resolve(&values, Default::default())?,
+                        tail_lane_rotation_deg: arc_data.tail_lane_rotation_deg.resolve(&values, Default::default())?,
+                        color,
+                        head_grid_pos: Vec2::new(
+                            arc_data.x.resolve(&values, Default::default())?,
+                            arc_data.y.resolve(&values, Default::default())?,
+                        ),
+                        tail_grid_pos: Vec2::new(
+                            arc_data.tx.resolve(&values, Default::default())?,
+                            arc_data.ty.resolve(&values, Default::default())?,
+                        ),
+                        head_magnitude: arc_data.head_ctrl_magnitude.resolve(&values, Default::default())?,
+                        tail_magnitude: arc_data.tail_ctrl_magnitude.resolve(&values, Default::default())?,
+                        mid_anchor_mode: arc_data.mid_anchor_mode.resolve(&values, Default::default())?,
+                        source: ObjectSource::Element { index: i },
+                    })
+                },
                 DataElement::Template(_template_placement) => todo!(),
                 DataElement::ObstacleText(_obstacle_text_data) => todo!(),
             }
