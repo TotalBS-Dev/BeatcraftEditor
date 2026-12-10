@@ -2,7 +2,6 @@
 members = [
     "beatcraft_editor_proc",
     "beatcraft_editor",
-    "beatcraft_core",
     "beatcraft_audiolib",
 ]
 resolver = "3"
