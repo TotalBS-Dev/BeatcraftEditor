@@ -3,8 +3,10 @@ use std::path::PathBuf;
 
 
 fn main() {
-    println!("cargo:rustc-link-lib=openal");
-
+    if env::var_os("CARGO_FEATURE_LINK_OPEN_AL").is_some() {
+        println!("cargo:rustc-link-lib=openal");
+    }
+    
     println!("cargo:rerun-if-changed=wrapper.h");
 
     let mut bindings = bindgen::Builder::default()

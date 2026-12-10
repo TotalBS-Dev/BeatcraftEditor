@@ -75,6 +75,9 @@ pub trait AlInterface {
     /// # Safety
     /// must bind to openAL or no-op
     unsafe fn delete_buffers(n: ALsizei, buffers: *const ALuint);
+    /// # Safety
+    /// must bind to openAL or no-op
+    unsafe fn get_error() -> ALenum;
 }
 
 
@@ -150,6 +153,9 @@ impl AlInterface for NativeOpenAL {
     unsafe fn delete_buffers(n: ALsizei, buffers: *const ALuint) {
         unsafe { al::alDeleteBuffers(n, buffers); }
     }
+    unsafe fn get_error() -> ALenum {
+        unsafe { al::alGetError() }
+    }
 }
 
 
@@ -157,6 +163,7 @@ type AudioTask = Box<dyn FnMut() -> TaskAction + Send>;
 
 const FULL_BUFFER_COUNT: usize = 4;
 const FULL_CHUNK_SAMPLES: usize = 8192;
+#[cfg(feature = "spectrogram")]
 const SPECTROGRAM_UPLOAD_BATCH: usize = 128;
 
 #[cfg(feature = "tracing")]
@@ -430,13 +437,11 @@ impl AudioThread {
     }
 }
 
-pub fn check_al_error(where_: impl Display) {
-    unsafe {
-        let err = al::alGetError();
-        if err != al::AL_NO_ERROR {
-            #[cfg(feature = "tracing")]
-            tracing::error!("AL error at: {where_}: {err:#x}");
-        }
+pub fn check_al_error<Al: AlInterface>(where_: impl Display) {
+    let err = unsafe { Al::get_error() };
+    if err != al::AL_NO_ERROR {
+        #[cfg(feature = "tracing")]
+        tracing::error!("AL error at: {where_}: {err:#x}");
     }
 }
 
@@ -517,13 +522,13 @@ impl<Al: AlInterface> Audio<Al> {
             Al::gen_sources(1, src_handle.as_mut_ptr());
         }
         let [src_handle] = src_handle;
-        check_al_error("after alGenSources");
+        check_al_error::<Al>("after alGenSources");
 
         let mut buffers = vec![0u32; FULL_BUFFER_COUNT];
         unsafe {
             Al::gen_buffers(FULL_BUFFER_COUNT as i32, buffers.as_mut_ptr());
         }
-        check_al_error("after alGenBuffers");
+        check_al_error::<Al>("after alGenBuffers");
         #[cfg(feature = "tracing")]
         tracing::debug!(target: DB_AUDIO, "Generated {} AL buffers for full-streaming", FULL_BUFFER_COUNT);
 
@@ -553,6 +558,8 @@ impl<Al: AlInterface> Audio<Al> {
 
         let data2 = Arc::clone(&data);
         let decode_cursor = Arc::clone(&load_pos);
+        #[cfg(not(feature = "spectrogram"))]
+        { let _ = decode_cursor; }
         let loaded2 = Arc::clone(&loaded);
         let sc2 = Arc::clone(&sample_count);
         let dcf2 = Arc::clone(&decode_finished);
@@ -638,7 +645,7 @@ impl<Al: AlInterface> Audio<Al> {
             for _ in 0..processed[0] {
                 let mut buf = [0u32];
                 Al::source_unqueue_buffers(self.src_handle, 1, buf.as_mut_ptr());
-                check_al_error("alSourceUnqueueBuffers");
+                check_al_error::<Al>("alSourceUnqueueBuffers");
                 free_buffers.push(buf[0]);
                 if !is_stopped && let Some(consumed) = queued_sizes.pop_front() {
                     *played_samples.write() += consumed;
@@ -667,11 +674,11 @@ impl<Al: AlInterface> Audio<Al> {
                     buf,
                     format,
                     slice.as_ptr() as *const _,
-                    std::mem::size_of_val(slice) as i32,
+                    size_of_val(slice) as i32,
                     self.sample_rate as i32,
                 );
                 Al::source_queue_buffers(self.src_handle, 1, &buf);
-                check_al_error("alBufferData/QueueBuffers");
+                check_al_error::<Al>("alBufferData/QueueBuffers");
             }
             queued_sizes.push_back(take);
             *playback_position += take;
@@ -844,7 +851,7 @@ impl<Al: AlInterface> Audio<Al> {
             Al::source_pause(self.src_handle);
             Al::source_stop(self.src_handle);
             Al::source_i(self.src_handle, al::AL_BUFFER, 0);
-            check_al_error("seek: flush buffers");
+            check_al_error::<Al>("seek: flush buffers");
         }
         free_buffers.clear();
         free_buffers.extend_from_slice(all_buffers);
@@ -1204,7 +1211,7 @@ impl<Al: AlInterface> Drop for Audio<Al> {
     fn drop(&mut self) {
         *self.loaded.write() = false;
 
-        if std::thread::panicking() {
+        if thread::panicking() {
             return;
         }
         #[cfg(feature = "spectrogram")]
@@ -1214,30 +1221,30 @@ impl<Al: AlInterface> Drop for Audio<Al> {
                     self.gl.delete_texture(cache.tex);
                 }
             }
+        }
 
+        unsafe {
+            Al::source_stop(self.src_handle);
+            Al::source_i(self.src_handle, al::AL_BUFFER, 0);
+            check_al_error::<Al>("drop: detach buffers");
+
+            Al::delete_sources(1, &self.src_handle);
+            check_al_error::<Al>("drop: delete source");
+
+            Al::delete_filters(1, &self.fx_filter);
+            check_al_error::<Al>("drop: delete filter");
+        }
+
+        let mut all_buffers: Vec<u32> = Vec::new();
+        {
+            let source = self.source.read();
+            let AudioSource { all_buffers: bufs, .. } = &*source;
+            all_buffers.extend_from_slice(bufs);
+        }
+        if !all_buffers.is_empty() {
             unsafe {
-                Al::source_stop(self.src_handle);
-                Al::source_i(self.src_handle, al::AL_BUFFER, 0);
-                check_al_error("drop: detach buffers");
-
-                Al::delete_sources(1, &self.src_handle);
-                check_al_error("drop: delete source");
-
-                Al::delete_filters(1, &self.fx_filter);
-                check_al_error("drop: delete filter");
-            }
-
-            let mut all_buffers: Vec<u32> = Vec::new();
-            {
-                let source = self.source.read();
-                let AudioSource { all_buffers: bufs, .. } = &*source;
-                all_buffers.extend_from_slice(bufs);
-            }
-            if !all_buffers.is_empty() {
-                unsafe {
-                    Al::delete_buffers(all_buffers.len() as i32, all_buffers.as_ptr());
-                    check_al_error("drop: delete buffers");
-                }
+                Al::delete_buffers(all_buffers.len() as i32, all_buffers.as_ptr());
+                check_al_error::<Al>("drop: delete buffers");
             }
         }
 
