@@ -40,7 +40,7 @@ pub struct GameObjectInstanceData {
     pub clipping_plane: Vec4,
     pub model: Mat4,
     pub color: Vec4,
-    _r0: [Vec4; 4],
+    arc_spline_points: [Vec4; 4],
     pub wall_size: Vec3,
     pub arc_fade_distance: f32,
     pub dissolve: f32,
@@ -96,7 +96,7 @@ impl InstanceData {
         }
     }
 
-    pub fn highlight(mut self, color: Vec4) -> Self {
+    pub fn with_highlight(mut self, color: Vec4) -> Self {
         self.colors[0] = color;
         self
     }
@@ -116,7 +116,7 @@ impl GameObjectInstanceData {
             clipping_plane,
             model,
             color,
-            _r0: Default::default(),
+            arc_spline_points: Default::default(),
             wall_size,
             arc_fade_distance: Default::default(),
             dissolve,
@@ -140,7 +140,7 @@ impl GameObjectInstanceData {
             clipping_plane,
             model,
             color,
-            _r0: Default::default(),
+            arc_spline_points: Default::default(),
             wall_size: Vec3::ZERO,
             arc_fade_distance: Default::default(),
             dissolve,
@@ -194,7 +194,7 @@ impl GameObjectInstanceData {
             clipping_plane,
             model,
             color,
-            _r0: ctrl.map(|v| v.extend(0.)),
+            arc_spline_points: ctrl.map(|v| v.extend(0.)),
             wall_size: Vec3::ZERO,
             arc_fade_distance: fade_distance,
             dissolve,

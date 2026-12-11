@@ -2993,7 +2993,7 @@ fn draw_map_gl(
             ObjectProperties::ColorNote { .. } => {
                 note_instances.push(inst.into());
                 if note_sel_filter.contains(&id) {
-                    note_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                    note_highlights.push(inst.into_data().with_highlight(HIGHLIGHT_COLOR));
                     true
                 } else {
                     false
@@ -3002,7 +3002,7 @@ fn draw_map_gl(
             ObjectProperties::Bomb { .. } => {
                 bomb_instances.push(inst.into());
                 if bomb_sel_filter.contains(&id) {
-                    bomb_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                    bomb_highlights.push(inst.into_data().with_highlight(HIGHLIGHT_COLOR));
                     true
                 } else {
                     false
@@ -3011,7 +3011,7 @@ fn draw_map_gl(
             ObjectProperties::Obstacle { .. } => {
                 obstacle_instances.push(inst.into());
                 if obstacle_sel_filter.contains(&id) {
-                    obstacle_highlights.push(inst.into_data().highlight(Vec4::splat(1.)));
+                    obstacle_highlights.push(inst.into_data().with_highlight(Vec4::splat(1.)));
                     true
                 } else {
                     false
@@ -3071,8 +3071,8 @@ fn draw_map_gl(
                 chain_link_instances.push(inst.into());
                 chain_dot_instances.push(inst.into());
                 if chain_sel_filter.contains(&head_id) {
-                    chain_link_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
-                    chain_dot_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                    chain_link_highlights.push(inst.into_data().with_highlight(HIGHLIGHT_COLOR));
+                    chain_dot_highlights.push(inst.into_data().with_highlight(HIGHLIGHT_COLOR));
                     true
                 } else {
                     false
@@ -3086,7 +3086,7 @@ fn draw_map_gl(
                 } else { inst };
                 arc_instances.push(inst.into());
                 if arc_sel_filter.contains(&id) {
-                    arc_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                    arc_highlights.push(inst.into_data().with_highlight(HIGHLIGHT_COLOR));
                 }
                 false
             }
@@ -3097,13 +3097,13 @@ fn draw_map_gl(
             Some(ArrowType::Arrow) => {
                 arrow_instances.push(inst.into());
                 if is_highlighted {
-                    arrow_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                    arrow_highlights.push(inst.into_data().with_highlight(HIGHLIGHT_COLOR));
                 }
             }
             Some(ArrowType::Dot) => {
                 dot_instances.push(inst.into());
                 if is_highlighted {
-                    dot_highlights.push(inst.into_data().highlight(HIGHLIGHT_COLOR));
+                    dot_highlights.push(inst.into_data().with_highlight(HIGHLIGHT_COLOR));
                 }
             }
             Some(ArrowType::ChainDot) => {
@@ -3391,7 +3391,7 @@ fn draw_map_gl(
             const HIGHLIGHT_COLOR: Vec4 = Vec4::new(0.01, 0.8, 0.01, 1.0);
             calls.push(MeshDrawCall {
                 mesh: m,
-                instances: vec![Into::<InstanceData>::into(*closest).highlight(HIGHLIGHT_COLOR)],
+                instances: vec![Into::<InstanceData>::into(*closest).with_highlight(HIGHLIGHT_COLOR)],
                 wireframe: false,
                 cull: true,
                 bloomfog: false,
@@ -3405,7 +3405,7 @@ fn draw_map_gl(
                 calls.push(MeshDrawCall {
                     mesh: arrow,
                     instances: vec![
-                        Into::<InstanceData>::into(*closest).highlight(HIGHLIGHT_COLOR),
+                        Into::<InstanceData>::into(*closest).with_highlight(HIGHLIGHT_COLOR),
                     ],
                     wireframe: false,
                     cull: true,
@@ -3420,7 +3420,7 @@ fn draw_map_gl(
             if let Some(instances) = m2 {
                 let instances: Vec<InstanceData> = instances
                     .into_iter()
-                    .map(|i| i.highlight(HIGHLIGHT_COLOR))
+                    .map(|i| i.with_highlight(HIGHLIGHT_COLOR))
                     .collect();
                 calls.push(MeshDrawCall {
                     mesh: cl,
