@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 repository = "https://github.com/westbot657/BeatcraftMeshEditor"
 description = "A Mesh editor for Beatcraft and Beatmap editor for Beat Saber"
+license = "LGPL-3"
 
 [[bin]]
 name = "beatcraft_editor"
