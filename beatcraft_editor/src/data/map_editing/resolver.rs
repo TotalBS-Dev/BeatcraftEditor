@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use beatmap_core::RuntimeData;
 use beatmap_core::tracks_rs::animation::track::{PathPropertiesMap, Track};
 use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
-use bs_mapping_data::animation::{PointDefinitionKeyframes, PointDefinition};
+use bs_mapping_data::animation::PointDefinitionKeyframes;
 use crate::data::map_editing::values::ArcMidAnchorModeValue;
 
 #[derive(Clone, Debug, Default)]

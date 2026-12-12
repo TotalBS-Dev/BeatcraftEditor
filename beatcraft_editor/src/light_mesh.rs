@@ -11,11 +11,12 @@ use indexmap::IndexMap;
 #[cfg(feature = "mesh-editor")]
 use indexmap::map::MutableKeys;
 
+use beatcraft_renderlib::shader_data::MaterialFlags;
 use crate::config::LocaleCache;
-use crate::data::mesh::{
+use beatcraft_renderlib::mesh::{
     BillboardData, ComputeNormalData, ComputeVertexData, LightMeshData, MaterialData,
-    MaterialFlags, MeshType, NormalId, PartData, PlacementData, ShaderSettingsData, StateSet,
-    TriangleData, TriangleEntry, UvId, VertRefData, VertexId,
+    MeshType, NormalId, PartData, PlacementData, ShaderSettingsData, StateSet,
+    TriangleData, TriangleEntry, UvId, VertRefData, VertexId, BloomfogStyle,
 };
 
 #[cfg(feature = "mesh-editor")]
@@ -246,8 +247,12 @@ pub struct Vertex {
     pub flags: Option<MaterialFlags>,
 }
 
-impl VertRefData {
-    pub(crate) fn resolve(self, defaults: &(UvId, NormalId)) -> Vertex {
+pub(crate) trait VertRefDataExt: Sized {
+    fn resolve(self, defaults: &(UvId, NormalId)) -> Vertex;
+}
+
+impl VertRefDataExt for VertRefData {
+    fn resolve(self, defaults: &(UvId, NormalId)) -> Vertex {
         let (v, u, n, f) = self.take_all();
         Vertex {
             vertex: v,
@@ -1435,42 +1440,17 @@ impl From<Placement> for PlacementData {
     }
 }
 
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Default)]
-#[repr(u32)]
-pub enum BloomfogStyle {
-    #[default]
-    BloomOnly = 0,
-    Everything = 1,
-    Nothing = 2,
+pub trait BloomfogStyleExt {
+    fn label<'l>(&self, locale: &'l mut LocaleCache) -> &'l str;
 }
 
-impl BloomfogStyle {
-    pub fn label<'l>(&self, locale: &'l mut LocaleCache) -> &'l str {
+impl BloomfogStyleExt for BloomfogStyle {
+    fn label<'l>(&self, locale: &'l mut LocaleCache) -> &'l str {
         locale.get(match self {
             BloomfogStyle::BloomOnly => "bloomfog-style-bloom",
             BloomfogStyle::Everything => "bloomfog-style-everything",
             BloomfogStyle::Nothing => "bloomfog-style-nothing",
         })
-    }
-}
-
-impl From<u8> for BloomfogStyle {
-    fn from(value: u8) -> Self {
-        match value {
-            0 => Self::BloomOnly,
-            1 => Self::Everything,
-            _ => Self::Nothing,
-        }
-    }
-}
-
-impl From<BloomfogStyle> for u8 {
-    fn from(value: BloomfogStyle) -> Self {
-        match value {
-            BloomfogStyle::BloomOnly => 0,
-            BloomfogStyle::Everything => 1,
-            BloomfogStyle::Nothing => 2,
-        }
     }
 }
 
@@ -1573,7 +1553,7 @@ impl From<LightMeshData> for LightMesh {
             do_bloom: value.bloom_pass,
             do_mirroring: value.mirror_pass,
             do_solid: value.solid_pass,
-            bloomfog_style: value.bloomfog_style.into(),
+            bloomfog_style: value.bloomfog_style,
             part_names,
         }
     }
@@ -1597,7 +1577,7 @@ impl From<LightMesh> for LightMeshData {
             bloom_pass: value.do_bloom,
             mirror_pass: value.do_mirroring,
             solid_pass: value.do_solid,
-            bloomfog_style: value.bloomfog_style.into(),
+            bloomfog_style: value.bloomfog_style,
         }
     }
 }

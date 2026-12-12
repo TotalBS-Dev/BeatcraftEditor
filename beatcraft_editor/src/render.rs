@@ -4,14 +4,15 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use eframe::glow::{self, HasContext, NativeProgram, SHADER_STORAGE_BUFFER};
-use glam::{FloatExt, IVec3, Mat3, Mat4, Quat, Vec2, Vec3, Vec4, Vec4Swizzles};
+use glam::{FloatExt, Mat3, Mat4, Quat, Vec2, Vec3, Vec4, Vec4Swizzles};
 use indexmap::IndexMap;
 use beatmap_core::proc::hex;
 #[cfg(feature = "mapper")]
 use crate::beatmap::render::BeatmapRenderer;
-use crate::data::mesh::{MaterialData, MaterialFlags, MaterialType, ShaderSettingsData};
 use crate::light_mesh::{LightMesh, Part, Triangle, Vertex};
-use crate::{DB_RENDER, RefDuper, data};
+use crate::{DB_RENDER, RefDuper};
+use beatcraft_renderlib::mesh::{MaterialData, ShaderSettingsData};
+use beatcraft_renderlib::shader_data::{RenderPass, RenderMode, InstanceData, MaterialType, BillboardDesc, MaterialData as MatData, MaterialFlags, ColorLayer};
 
 static MISSING_TEXTURE_BYTES: &[u8] = include_bytes!("./assets/textures/missing.png");
 
@@ -25,210 +26,6 @@ pub static LIGHT_COLORS: [Vec4; 8] = [
     hex!(#1AF2F2),
     hex!(#FF8C1A),
 ];
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct InstanceData {
-    pub clipping_plane: Vec4,
-    pub model: Mat4,
-    pub colors: [Vec4; 8],
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct GameObjectInstanceData {
-    pub clipping_plane: Vec4,
-    pub model: Mat4,
-    pub color: Vec4,
-    arc_spline_points: [Vec4; 4],
-    pub wall_size: Vec3,
-    pub arc_fade_distance: f32,
-    pub dissolve: f32,
-    pub index: u32, // gets sent to gpu as bit-reinterpreted f32
-    /// for the arrow dissolve when this is returned as a Note data
-    pub dissolve2: f32,
-    _r2: f32,
-    pub cut_plane: Vec4,
-}
-
-const _: () =
-    assert!(std::mem::size_of::<GameObjectInstanceData>() == std::mem::size_of::<InstanceData>()
-        && std::mem::align_of::<GameObjectInstanceData>() == std::mem::align_of::<InstanceData>());
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-#[repr(i32)]
-pub enum RenderPass {
-    Normal = 0,
-    Bloom = 1,
-    Bloomfog = 2,
-    Lights = 3,
-    Obstacle = 4,
-    ObstacleEdge = 5,
-    Highlight = 6,
-}
-
-impl From<RenderPass> for i32 {
-    fn from(value: RenderPass) -> Self {
-        unsafe { std::mem::transmute::<RenderPass, Self>(value) }
-    }
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-#[repr(i32)]
-pub enum RenderMode {
-    Beatcraft = 0,
-    Editor = 1,
-    EditorWireframe = 2,
-}
-
-impl From<RenderMode> for i32 {
-    fn from(value: RenderMode) -> Self {
-        unsafe { std::mem::transmute::<RenderMode, Self>(value) }
-    }
-}
-
-impl InstanceData {
-    pub fn new(clipping_plane: Vec4, model: Mat4, colors: [Vec4; 8]) -> Self {
-        Self {
-            clipping_plane,
-            model,
-            colors,
-        }
-    }
-
-    pub fn with_highlight(mut self, color: Vec4) -> Self {
-        self.colors[0] = color;
-        self
-    }
-}
-
-impl GameObjectInstanceData {
-    pub fn new(
-        clipping_plane: Vec4,
-        model: Mat4,
-        color: Vec4,
-        wall_size: Vec3,
-        dissolve: f32,
-        index: u32,
-        cut_plane: Vec4,
-    ) -> Self {
-        Self {
-            clipping_plane,
-            model,
-            color,
-            arc_spline_points: Default::default(),
-            wall_size,
-            arc_fade_distance: Default::default(),
-            dissolve,
-            index,
-            dissolve2: 0.,
-            _r2: Default::default(),
-            cut_plane,
-        }
-    }
-
-    pub fn color_note(
-        clipping_plane: Vec4,
-        model: Mat4,
-        color: Vec4,
-        dissolve: f32,
-        arrow_dissolve: f32,
-        index: u32,
-        cut_plane: Vec4,
-    ) -> Self {
-        Self {
-            clipping_plane,
-            model,
-            color,
-            arc_spline_points: Default::default(),
-            wall_size: Vec3::ZERO,
-            arc_fade_distance: Default::default(),
-            dissolve,
-            index,
-            dissolve2: arrow_dissolve,
-            _r2: Default::default(),
-            cut_plane,
-        }
-    }
-
-    pub fn bomb_note(
-        clipping_plane: Vec4,
-        model: Mat4,
-        color: Vec4,
-        dissolve: f32,
-        index: u32,
-        cut_plane: Vec4,
-    ) -> Self {
-        Self::color_note(clipping_plane, model, color, dissolve, 0., index, cut_plane)
-    }
-
-    pub fn obstacle(
-        clipping_plane: Vec4,
-        model: Mat4,
-        color: Vec4,
-        dissolve: f32,
-        index: u32,
-        wall_size: Vec3,
-    ) -> Self {
-        Self::new(
-            clipping_plane,
-            model,
-            color,
-            wall_size,
-            dissolve,
-            index,
-            Vec4::ZERO,
-        )
-    }
-
-    pub fn arc(
-        clipping_plane: Vec4,
-        model: Mat4,
-        color: Vec4,
-        ctrl: [Vec3; 4],
-        dissolve: f32,
-        index: u32,
-        fade_distance: f32,
-    ) -> Self {
-        Self {
-            clipping_plane,
-            model,
-            color,
-            arc_spline_points: ctrl.map(|v| v.extend(0.)),
-            wall_size: Vec3::ZERO,
-            arc_fade_distance: fade_distance,
-            dissolve,
-            index,
-            dissolve2: 0.2, // arc thickness
-            _r2: Default::default(),
-            cut_plane: Vec4::ZERO,
-        }
-    }
-
-    pub fn into_data(self) -> InstanceData {
-        self.into()
-    }
-}
-
-impl From<GameObjectInstanceData> for InstanceData {
-    fn from(value: GameObjectInstanceData) -> Self {
-        unsafe { std::mem::transmute::<GameObjectInstanceData, Self>(value) }
-    }
-}
-
-impl From<InstanceData> for GameObjectInstanceData {
-    fn from(value: InstanceData) -> Self {
-        unsafe { std::mem::transmute::<InstanceData, Self>(value) }
-    }
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable, PartialEq)]
-pub struct BillboardDesc {
-    pub origin: Vec4,
-    pub axis: Vec4,
-    pub normal_lock: Vec4,
-}
 
 #[derive(Debug, Clone)]
 pub struct MeshDrawCall<'a> {
@@ -309,7 +106,7 @@ impl GpuMesh {
         gl: &glow::Context,
         position_us: &[Vec4],
         normal_vs: &[Vec4],
-        material_data: &[IVec3],
+        material_data: &[MatData],
         point_positions: &[Vec3],
         billboard_data: &[BillboardDesc],
     ) {
@@ -371,7 +168,7 @@ impl GpuMesh {
         gl: &glow::Context,
         position_us: &[Vec4],
         normal_vs: &[Vec4],
-        material_data: &[IVec3],
+        material_data: &[beatcraft_renderlib::shader_data::MaterialData],
         point_positions: &[Vec3],
         billboard_data: &[BillboardDesc],
     ) -> Self {
@@ -484,7 +281,7 @@ impl GpuMesh {
                 let (pos_u, norm_v) = vert(c);
                 position_us.push(pos_u);
                 normal_vs.push(norm_v);
-                material_data.push(IVec3::new(0, MaterialType::Arc as i32, 0));
+                material_data.push(MatData::empty().with_material(MaterialType::Arc));
             }
         }
 
@@ -513,7 +310,7 @@ impl GpuMesh {
                     gl,
                     shader,
                     "u_render_mode",
-                    RenderMode::EditorWireframe.into(),
+                    RenderMode::EditorWireFrame.into(),
                 );
                 gl.polygon_mode(glow::FRONT_AND_BACK, glow::LINE);
                 gl.line_width(0.5);
@@ -603,7 +400,7 @@ impl GpuMesh {
     pub fn add_triangle_data(
         vertice_us: &mut Vec<Vec4>,
         normal_vs: &mut Vec<Vec4>,
-        materials: &mut Vec<IVec3>,
+        materials: &mut Vec<MatData>,
         part: &Part,
         shader_settings: Option<&ShaderSettingsData>,
         data: &IndexMap<String, MaterialData>,
@@ -618,14 +415,14 @@ impl GpuMesh {
         let normal_transform = mat3.inverse().transpose();
         let flip = mat3.determinant() < 0.;
 
-        let mut flags = 0i32;
+        let mut flags = MaterialFlags::new();
         let mut skip_uv_remap = false;
 
         if let Some(idx) = bb_idx {
-            flags |= idx as i32 & 0xF;
+            flags.set_billboard_index(idx);
         }
         if let Some(sets) = shader_settings {
-            flags |= (sets.style.as_u8() as i32) << 4;
+            flags.set_shader_style(sets.style);
             skip_uv_remap = true;
         }
 
@@ -724,9 +521,9 @@ impl GpuMesh {
                 None => None,
             };
 
-            let f0 = (*f0).unwrap_or(MaterialFlags::empty()).bits() as i32;
-            let f1 = (*f1).unwrap_or(MaterialFlags::empty()).bits() as i32;
-            let f2 = (*f2).unwrap_or(MaterialFlags::empty()).bits() as i32;
+            let f0 = (*f0).unwrap_or(MaterialFlags::new());
+            let f1 = (*f1).unwrap_or(MaterialFlags::new());
+            let f2 = (*f2).unwrap_or(MaterialFlags::new());
 
             if let Some(MaterialData {
                 material,
@@ -735,14 +532,14 @@ impl GpuMesh {
             }) = data.get(material.unwrap_or("default"))
                 && *material != MaterialType::Solid
             {
-                let mat0 = IVec3::new(*color as i32, *material as i32, flags | f0);
-                let mat1 = IVec3::new(*color as i32, *material as i32, flags | f1);
-                let mat2 = IVec3::new(*color as i32, *material as i32, flags | f2);
+                let mat0 = MatData::new(*color, *material, flags | f0);
+                let mat1 = MatData::new(*color, *material, flags | f1);
+                let mat2 = MatData::new(*color, *material, flags | f2);
                 materials.extend_from_slice(&[mat0, mat1, mat2]);
             } else {
-                let mat0 = IVec3::new(8, 0, flags | f0);
-                let mat1 = IVec3::new(8, 0, flags | f1);
-                let mat2 = IVec3::new(8, 0, flags | f2);
+                let mat0 = MatData::new(ColorLayer::OutOfBounds, MaterialType::Solid, flags | f0);
+                let mat1 = MatData::new(ColorLayer::OutOfBounds, MaterialType::Solid, flags | f1);
+                let mat2 = MatData::new(ColorLayer::OutOfBounds, MaterialType::Solid, flags | f2);
                 materials.extend_from_slice(&[mat0, mat1, mat2]);
             }
         }
@@ -778,11 +575,12 @@ impl GpuMesh {
             let mat = placement.transform();
             let part = light_mesh.parts.get(&placement.part).unwrap();
             let bb_idx = placement.billboard.as_ref().map(|bb| {
-                let desc = BillboardDesc {
-                    origin: bb.origin.extend(0.),
-                    axis: bb.axis.extend(0.),
-                    normal_lock: bb.normal.extend(if bb.camera_lock { 1. } else { 0. }),
-                };
+                let desc = BillboardDesc::new(
+                    bb.origin,
+                    bb.axis,
+                    bb.normal,
+                    bb.camera_lock,
+                );
                 if let Some((idx, _)) = billboards.iter().enumerate().find(|(_, d)| **d == desc) {
                     (idx + 1) as u8
                 } else {
@@ -816,7 +614,7 @@ impl GpuMesh {
         let mut materials = Vec::new();
         let mut normal_vs = Vec::new();
 
-        let mut circle_plane = |pos: Vec3, axis: Vec3, a: Vec3, b: Vec3, c: i32| {
+        let mut circle_plane = |pos: Vec3, axis: Vec3, a: Vec3, b: Vec3, c: ColorLayer| {
             let a = a * 0.5;
             let b = b * 0.5;
             let p0 = (pos + axis + a + b).extend(0.);
@@ -828,7 +626,7 @@ impl GpuMesh {
             let n2 = Vec4::new(1., 1., 0., 0.);
             let n3 = Vec4::new(1., -1., 0., 0.);
             vertice_us.extend_from_slice(&[p0, p3, p1, p1, p3, p2]);
-            materials.extend_from_slice(&[IVec3::new(c, 0, 0); 6]);
+            materials.extend_from_slice(&[MatData::new(c, MaterialType::Solid, MaterialFlags::new()); 6]);
             normal_vs.extend_from_slice(&[n0, n3, n1, n1, n3, n2]);
         };
 
@@ -843,9 +641,9 @@ impl GpuMesh {
             let sy = pos + transform.transform_vector3(Vec3::Y * placement.scale.y);
             let sz = pos + transform.transform_vector3(Vec3::Z * placement.scale.z);
 
-            circle_plane(pos, up, left, forward, 1);
-            circle_plane(pos, left, forward, up, 2);
-            circle_plane(pos, forward, up, left, 3);
+            circle_plane(pos, up, left, forward, ColorLayer::L1);
+            circle_plane(pos, left, forward, up, ColorLayer::L2);
+            circle_plane(pos, forward, up, left, ColorLayer::L3);
 
             points.extend_from_slice(&[pos, sx, sy, sz]);
         }
@@ -887,8 +685,12 @@ impl GpuMesh {
     }
 }
 
-impl data::mesh::SpectrogramData {
-    pub fn generate(&self, gl: &glow::Context, vm: &mut GpuMesh) {
+pub trait SpectrogramDataExt {
+    fn generate(&self, gl: &glow::Context, vm: &mut GpuMesh);
+}
+
+impl SpectrogramDataExt for beatcraft_renderlib::mesh::SpectrogramData {
+    fn generate(&self, gl: &glow::Context, vm: &mut GpuMesh) {
         // NOTE: update to a match block when more styles get added.
 
         let span = tracing::debug_span!(target: DB_RENDER, "generate-spectrogram");
@@ -990,7 +792,7 @@ impl data::mesh::SpectrogramData {
 
         tracing::trace!(target: DB_RENDER, ?geo, ?norms, "Constructed {} towers", self.count * tower_multiplier);
 
-        let mats = vec![IVec3::new(0, 0, 1 << 31); geo.len()];
+        let mats = vec![MatData::new(ColorLayer::L0, MaterialType::Solid, MaterialFlags::new().with_override_black(true)); geo.len()];
 
         let mut i = 0;
         let mut next_uv = || -> Vec2 {

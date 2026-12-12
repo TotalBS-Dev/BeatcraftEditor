@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::str::FromStr;
 use std::sync::Arc;
 use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -863,7 +862,7 @@ impl EditingData {
                     })
                 }
                 DataElement::Arc(arc_data) => {
-                    let mut color = arc_data
+                    let color = arc_data
                         .note_type
                         .resolve(&values, Default::default())?;
                     arcs.push(beatmap_core::beatmap::Arc {

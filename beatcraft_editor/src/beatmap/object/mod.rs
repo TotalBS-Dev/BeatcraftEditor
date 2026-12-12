@@ -4,7 +4,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use rand::{RngExt, rngs::ThreadRng};
 
 use crate::data::map_editing::object_data::ObjectSource;
-use crate::render::GameObjectInstanceData;
+use beatcraft_renderlib::shader_data::GameObjectInstanceData;
 
 
 use beatmap_core::beatmap::{Arc, BombNote, ChainNote, ColorNote, GameObject, ObjectProperties, Obstacle};

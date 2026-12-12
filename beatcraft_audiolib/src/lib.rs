@@ -262,7 +262,9 @@ impl<Al: AlInterface> AudioSystem<Al> {
             let name_ptr = al::alcGetString(device, al::ALC_DEVICE_SPECIFIER);
             let name = std::ffi::CStr::from_ptr(name_ptr).to_string_lossy();
             #[cfg(feature = "tracing")]
-            tracing::debug!(target: DB_AUDIO, "Bound to device: {name}");
+            tracing::debug!(target: DB_AUDIO, "Bound to device: {}", name);
+            #[cfg(not(feature = "tracing"))]
+            { let _ = name; }
 
 
             let mut s = Self::from_existing(
@@ -441,7 +443,9 @@ pub fn check_al_error<Al: AlInterface>(where_: impl Display) {
     let err = unsafe { Al::get_error() };
     if err != al::AL_NO_ERROR {
         #[cfg(feature = "tracing")]
-        tracing::error!("AL error at: {where_}: {err:#x}");
+        tracing::error!("AL error at: {}: {:#x}", where_, err);
+        #[cfg(not(feature = "tracing"))]
+        { let _ = (where_, err); }
     }
 }
 
@@ -907,6 +911,8 @@ impl<Al: AlInterface> Audio<Al> {
                 Err(err) => {
                     #[cfg(feature = "tracing")]
                     tracing::error!(target: DB_AUDIO, "Audio reader encountered an unrecoverable error: {err}");
+                    #[cfg(not(feature = "tracing"))]
+                    { let _ = err; }
                     *decode_finished.write() = true;
                     *sample_count.write() = Some(*decoded_frames.read());
                     return TaskAction::Remove;
@@ -937,15 +943,21 @@ impl<Al: AlInterface> Audio<Al> {
             }
             Err(symphonia::core::errors::Error::IoError(err)) => {
                 #[cfg(feature = "tracing")]
-                tracing::warn!(target: DB_AUDIO, "IO Error during decode: {err}");
+                tracing::warn!(target: DB_AUDIO, "IO Error during decode: {}", err);
+                #[cfg(not(feature = "tracing"))]
+                { let _ = err; }
             }
             Err(symphonia::core::errors::Error::DecodeError(err)) => {
                 #[cfg(feature = "tracing")]
-                tracing::warn!(target: DB_AUDIO, "Decode error: {err}")
+                tracing::warn!(target: DB_AUDIO, "Decode error: {}", err);
+                #[cfg(not(feature = "tracing"))]
+                { let _ = err; }
             }
             Err(err) => {
                 #[cfg(feature = "tracing")]
-                tracing::error!(target: DB_AUDIO, "Audio decoder encountered an unrecoverable error: {err}")
+                tracing::error!(target: DB_AUDIO, "Audio decoder encountered an unrecoverable error: {}", err);
+                #[cfg(not(feature = "tracing"))]
+                { let _ = err; }
             }
         }
 

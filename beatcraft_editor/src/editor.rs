@@ -7,7 +7,7 @@ use std::{fs, mem};
 
 use eframe::glow::{self, Context, HasContext};
 use egui::{Id, Response};
-use glam::{IVec3, Mat4, Quat, Vec2, Vec3, Vec4};
+use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
 use indexmap::IndexMap;
 use keybinds::KeySeq;
 use tracing::Level;
@@ -17,12 +17,11 @@ use crate::beatmap::BeatmapEditor;
 use crate::config::AppData;
 #[cfg(feature = "mapper")]
 use crate::data::map_editing::object_data::ObjectSource;
-use crate::data::mesh::{
+use beatcraft_renderlib::mesh::{
     EnvData, EnvMeshData, EnvPlacementData, EventGroup, IdList, LightGroup, LightMeshData,
-    MeshType, SessionData, SpectrogramData, TypeData, VertexId,
+    MeshType, SessionData, SpectrogramData, TypeData, VertexId, UvId, NormalId,
 };
 #[cfg(feature = "mesh-editor")]
-use crate::data::mesh::{NormalId, UvId};
 use crate::keymap::ContextGuard;
 use crate::light_mesh::{
     LightMesh, Part,
@@ -32,7 +31,8 @@ use crate::light_mesh::{
     LightMeshMetaSnapshot, LightMeshPartSnapshot, LightMeshPlacementSnapshot,
     LightMeshSnapshot,
 };
-use crate::render::{GpuMesh, InstanceData, LIGHT_COLORS, Renderer};
+use beatcraft_renderlib::shader_data::{InstanceData, MaterialData};
+use crate::render::{GpuMesh, Renderer, SpectrogramDataExt, LIGHT_COLORS};
 use crate::{load_app_data, save_app_data, ContextScrollExt, RefDuper, DB_LOGIC, DB_MAIN, DB_RENDER};
 #[cfg(feature = "mapper")]
 use crate::DB_AUDIO;
@@ -42,12 +42,12 @@ use beatcraft_audiolib::{AudioSystem, NativeOpenAL};
 use beatmap_core::RuntimeData;
 #[cfg(feature = "mapper")]
 use beatmap_core::beatmap::{BombNote, ChainNote, ColorNote, ObjectType, Obstacle};
-use beatmap_core::beatmap::Precomputed;
 use beatmap_core::beatmap::timeline::{ObjectId, PrecomputedGameObject, Timeline};
 #[cfg(feature = "mapper")]
 use bs_mapping_data::AudioDataFile;
 #[cfg(feature = "mapper")]
 use crate::beatmap::data::info::Info;
+use crate::data::mesh::EnvPlacementDataExt;
 
 #[derive(Copy, Clone)]
 pub struct Camera {
@@ -910,7 +910,7 @@ pub enum HistoryEntry {
     #[cfg(feature = "mapper")]
     BeatmapArcs(Timeline<PrecomputedGameObject<beatmap_core::beatmap::Arc<ObjectSource>, ObjectSource>>),
     #[cfg(feature = "mapper")]
-    BeatmapRuntimeData(RuntimeData),
+    BeatmapRuntimeData(Box<RuntimeData>),
 }
 
 pub struct History {
@@ -1178,7 +1178,7 @@ impl History {
                 if let Some(map) = editor.map_editor.map.as_mut()
                     && let Some((controller, _)) = map.controller.as_mut()
                 {
-                    std::mem::swap(&mut runtime_data, &mut controller.runtime_data);
+                    std::mem::swap(&mut *runtime_data, &mut controller.runtime_data);
                     HistoryEntry::BeatmapRuntimeData(runtime_data)
                 } else {
                     panic!("History is meant to be cleared after closing/changing active map");
@@ -2721,7 +2721,7 @@ impl App {
             .map(|v| Vec3::new(v.x, 0., v.y).extend(0.))
             .collect();
         let normv = vec![Vec4::ZERO; geo.len()];
-        let mats = vec![IVec3::ZERO; geo.len()];
+        let mats = vec![MaterialData::empty(); geo.len()];
 
         let mesh = self
             .render

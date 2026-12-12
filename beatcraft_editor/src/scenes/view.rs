@@ -1,14 +1,14 @@
-use crate::data::mesh::{LightGroup, LightMeshData, SpectrogramData};
 use crate::editor::{ActionType, RingType, RoutineAction, SpinSide, ViewPlacement};
-use crate::light_mesh::BloomfogStyle;
 use crate::renaming::light_mesh::rehash;
-use crate::render::{GridType, InstanceData, LIGHT_COLORS, MeshDrawCall};
+use crate::render::{GridType, LIGHT_COLORS, MeshDrawCall};
 use crate::ui_elements::*;
 use crate::widgets::TextInput;
 use crate::{
-    App, D_ARROW, R_ARROW, RefDuper, SMALL_X, UnsafeMutRef, close_environment, data, editor,
+    App, D_ARROW, R_ARROW, RefDuper, SMALL_X, UnsafeMutRef, close_environment, editor,
     BUTTON_ROW_HEIGHT
 };
+use beatcraft_renderlib::mesh::{LightGroup, LightMeshData, SpectrogramData, BloomfogStyle, TowerStyle};
+use beatcraft_renderlib::shader_data::InstanceData;
 use bs_mapping_data::easing::Easing;
 use eframe::glow;
 use egui::{Layout, Ui};
@@ -256,7 +256,7 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                             .show_ui(ui, |ui| {
                                                 ui.selectable_value(
                                                     &mut spect.style,
-                                                    data::mesh::TowerStyle::Cuboid,
+                                                    TowerStyle::Cuboid,
                                                     "cuboid",
                                                 );
                                             })
@@ -1047,7 +1047,7 @@ pub fn draw_view_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 if add_entry {
                     placement
                         .ids
-                        .push((data::mesh::LightGroup::CenterLasers, 0));
+                        .push((LightGroup::CenterLasers, 0));
                     placement.id_step.push(0);
                 }
                 if pop_entry {

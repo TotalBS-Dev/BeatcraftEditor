@@ -75,3 +75,5 @@ beatmap-core = { git = "https://github.com/TotalBS-Dev/BsDataUtils", features = 
 #beatcraft-audiolib = { path = "../beatcraft_audiolib", features = ["spectrogram", "tracing"] }
 beatcraft-audiolib = { git = "https://github.com/TotalBS-Dev/BeatcraftEditor", features = ["spectrogram", "tracing"] }
 
+beatcraft-renderlib = { path = "../beatcraft_renderlib" }
+#beatcraft-renderlib = { git = "https://github.com/TotalBS-Dev/BeatcraftEditor" }

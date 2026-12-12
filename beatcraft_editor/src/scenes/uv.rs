@@ -5,7 +5,7 @@ use eframe::glow;
 use egui::Ui;
 use indexmap::IndexMap;
 
-use crate::data::mesh::UvId;
+use beatcraft_renderlib::mesh::UvId;
 use crate::editor::{App, Selection};
 use crate::light_mesh::Triangle;
 use crate::widgets::math_values::MathDragValue;

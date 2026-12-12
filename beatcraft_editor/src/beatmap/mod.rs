@@ -1,12 +1,13 @@
 use crate::config::ProjectType;
 use crate::data::map_editing::{EditingData, GlobalEditingData};
-use crate::data::mesh::LightMeshData;
 use crate::editor::{App, EditorContext, HistoryEntry, MINECRAFT_F, RoutineAction, SOURCE_CODE_F, Selection, ViewStyle, setup_fonts};
 use crate::light_mesh::LightMesh;
-use crate::render::{GameObjectInstanceData, GpuMesh, GridType, InstanceData, MeshDrawCall, Renderer};
+use crate::render::{GpuMesh, GridType, MeshDrawCall, Renderer};
 use crate::widgets::ImageCard;
 use crate::{BUTTON_ROW_HEIGHT, ContextScrollExt, DB_AUDIO, DB_DATA, DB_LOGIC, DB_MAIN, MISSING_EDITOR_ICON, RefDuper, UnsafeMutRef, editor, get_data_folder};
 use beatcraft_audiolib::{Audio, AudioError, AudioSystem, NativeOpenAL};
+use beatcraft_renderlib::mesh::LightMeshData;
+use beatcraft_renderlib::shader_data::{GameObjectInstanceData, InstanceData};
 use beatmap_core::proc::hex;
 use chrono::SubsecRound;
 use eframe::glow::{self, Context, HasContext};
@@ -34,8 +35,8 @@ use crate::data::map_editing::object_data::ObjectSource;
 use crate::widgets::bar_slider::BarSlider;
 use crate::widgets::keybind_hint::{Corner, ExtensionAxis, ExtensionCorner, HintItem, KeybindHint, KeybindHintList};
 use crate::widgets::math_values::MathDragValue;
-use beatmap_core::beatmap::{AnimationMode, ArrowType, BeatmapController, ChainNote, GameObject, ObjectDescriptor, ObjectProperties, ObjectType, Precomputed, PrecomputedData, Visitor, CHAIN_LINK_HITBOX, CHAIN_HEAD_HITBOX};
 use beatmap_core::beatmap::timeline::ObjectId;
+use beatmap_core::beatmap::{AnimationMode, ArrowType, BeatmapController, CHAIN_HEAD_HITBOX, CHAIN_LINK_HITBOX, GameObject, ObjectDescriptor, ObjectProperties, ObjectType, Precomputed, Visitor};
 use beatmap_core::math::HitBox;
 use beatmap_core::paths::Now;
 use beatmap_core::tracks_rs::time_types::SongTime;
@@ -587,8 +588,7 @@ impl BeatmapMeshSet {
         let chain_body_mesh = setup_mesh!(DEFAULT_CHAIN_LINK, "Chain Note Link");
         let arc_mesh = {
             tracing::debug!(target: DB_MAIN, "Generating default mesh for Arc");
-            let mesh = GpuMesh::arc_ribbon(gl, 96);
-            mesh
+            GpuMesh::arc_ribbon(gl, 96)
         };
         let arrow_mesh = setup_mesh!(DEFAULT_ARROW, "Arrow");
         let dot_mesh = setup_mesh!(DEFAULT_DOT, "Dot");
@@ -797,7 +797,8 @@ impl<'c> NoteColorRef<'c> {
 struct ObjectColorRef<'c> {
     mode: &'c mut ColorMode,
     color: &'c mut Vec4,
-    gradient: &'c mut String,
+    // TODO: implement
+    _gradient: &'c mut String,
 }
 
 impl<'c> ObjectColorRef<'c> {
@@ -809,7 +810,7 @@ impl<'c> ObjectColorRef<'c> {
         Self {
             mode,
             color,
-            gradient,
+            _gradient: gradient,
         }
     }
 }
@@ -2145,7 +2146,7 @@ fn import_audio_into(path: PathBuf, folder: &Path) -> Option<PathBuf> {
         .unwrap_or_default();
 
     if ext == "ogg" || ext == "egg" {
-        return relative_or_copy_into(path, &folder.to_path_buf());
+        return relative_or_copy_into(path, folder);
     }
 
     let stem = path.file_stem()?;
@@ -3061,7 +3062,7 @@ fn draw_map_gl(
                 if cache.link_instances.len() as u8 == cache.link_count {
 
                     if let Some(hit) = cache.hit.take() {
-                        let links: Vec<_> = cache.link_instances.drain(..).collect();
+                        let links: Vec<_> = std::mem::take(cache.link_instances);
                         hits.push((hit, Some((t, cache.head_instance, Some(links)))));
                     }
 

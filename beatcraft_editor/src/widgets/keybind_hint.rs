@@ -195,6 +195,7 @@ fn hint_is_hovered(ui: &Ui, hint_layer: egui::LayerId, response: &Response) -> b
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn paint_hint(
     ui: &Ui,
     layer: egui::LayerId,

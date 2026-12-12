@@ -5,7 +5,7 @@ use eframe::glow;
 use egui::Ui;
 use glam::{Quat, Vec2, Vec3};
 
-use crate::data::mesh::VertexId;
+use beatcraft_renderlib::mesh::VertexId;
 use crate::editor::{self, App, RotationDisplayMode};
 use crate::light_mesh::{self, ComputeVertex, Part};
 use bs_mapping_data::easing::Easing;
@@ -849,8 +849,7 @@ pub fn compute_vertex_row(
     let rd = RefDuper;
     let s2 = unsafe { rd.detach_mut_ref(s) };
     ui.horizontal(|ui| {
-        for idx in 0..2 {
-            let id = &mut comp.points[idx];
+        for (idx, id) in comp.points.iter_mut().enumerate() {
             let check = id.clone();
             let disp = match id {
                 VertexId::Named(n) => n.to_string(),

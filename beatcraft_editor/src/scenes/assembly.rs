@@ -1,8 +1,9 @@
-use crate::data::mesh::{BillboardData, MaterialType, ShaderSettingsData, ShaderStyle};
 use crate::editor::{RoutineAction, WorkingRenameKey};
-use crate::light_mesh::{self, BloomfogStyle, Part};
+use crate::light_mesh::{self, BloomfogStyleExt, Part};
 use crate::renaming::light_mesh::rehash;
-use crate::render::{GridType, HandleDrawCall, InstanceData, MeshDrawCall, PointDrawCall};
+use beatcraft_renderlib::mesh::{BillboardData, ShaderSettingsData, BloomfogStyle};
+use beatcraft_renderlib::shader_data::{InstanceData, MaterialType, ShaderStyle};
+use crate::render::{GridType, HandleDrawCall, MeshDrawCall, PointDrawCall};
 use crate::ui_elements::*;
 use crate::widgets::TextInput;
 use crate::{editor, App, RefDuper, UnsafeMutRef, BUTTON_ROW_HEIGHT, D_ARROW, R_ARROW, SMALL_R_ARROW, SMALL_X};
@@ -12,6 +13,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use indexmap::IndexMap;
 use indexmap::map::MutableKeys;
 use std::sync::mpsc;
+use crate::data::mesh::{MaterialTypeExt, ShaderStyleExt};
 
 pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
     let rd = RefDuper;
@@ -505,13 +507,13 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     let mut current = entry.color;
                     let ch = self2.data.locale.get_with_args(
                         "data-channel",
-                        &[("channel".into(), current.into())].into(),
+                        &[("channel".into(), (current as i32).into())].into(),
                     );
                     egui::ComboBox::from_id_salt(egui::Id::unique("data_ch").with(di))
                         .selected_text(ch)
                         .show_ui(ui, |ui| {
-                            for ch in 0u8..8 {
-                                ui.selectable_value(&mut current, ch, ch.to_string());
+                            for ch in 0i32..8 {
+                                ui.selectable_value(&mut current, ch.into(), ch.to_string());
                             }
                         });
                     if current != entry.color {

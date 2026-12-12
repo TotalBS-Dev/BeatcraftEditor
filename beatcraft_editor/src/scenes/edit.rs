@@ -1,10 +1,11 @@
-use crate::data::mesh::{NormalId, UvId, VertexId};
 use crate::editor::{Selection, WorkingRenameKey};
-use crate::light_mesh::{self, BloomfogStyle, ComputeNormal, ComputeVertex};
-use crate::render::{GridType, InstanceData, LIGHT_COLORS, MeshDrawCall, PointDrawCall};
+use crate::light_mesh::{self, ComputeNormal, ComputeVertex};
+use beatcraft_renderlib::mesh::{NormalId, UvId, VertexId, BloomfogStyle};
+use beatcraft_renderlib::shader_data::InstanceData;
+use crate::render::{GridType, LIGHT_COLORS, MeshDrawCall, PointDrawCall};
 use crate::ui_elements::*;
 use crate::widgets::TextInput;
-use crate::{data, editor, App, RefDuper, UnsafeMutRef, BUTTON_ROW_HEIGHT, D_ARROW, R_ARROW, SMALL_X};
+use crate::{editor, App, RefDuper, UnsafeMutRef, BUTTON_ROW_HEIGHT, D_ARROW, R_ARROW, SMALL_X};
 use bs_mapping_data::easing::Easing;
 use eframe::glow;
 use egui::Ui;
@@ -95,8 +96,8 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                             name: self3.get_current_part_name().unwrap().to_string(),
                         },
                         swap: editor::DataSwap {
-                            from: data::mesh::VertexId::Named(key.clone()),
-                            to: data::mesh::VertexId::Named(name),
+                            from: VertexId::Named(key.clone()),
+                            to: VertexId::Named(name),
                         },
                     });
                     self3.state.ui.working_key = WorkingRenameKey::None;
@@ -163,8 +164,8 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                             name: self3.get_current_part_name().unwrap().to_string(),
                         },
                         swap: editor::DataSwap {
-                            from: data::mesh::VertexId::Named(key.clone()),
-                            to: data::mesh::VertexId::Named(name),
+                            from: VertexId::Named(key.clone()),
+                            to: VertexId::Named(name),
                         },
                     });
                     self3.state.ui.working_key = WorkingRenameKey::None;
@@ -475,8 +476,8 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                     name: self3.get_current_part_name().unwrap().to_string(),
                                 },
                                 swap: editor::DataSwap {
-                                    from: data::mesh::NormalId::Named(key.clone()),
-                                    to: data::mesh::NormalId::Named(name.clone()),
+                                    from: NormalId::Named(key.clone()),
+                                    to: NormalId::Named(name.clone()),
                                 },
                             });
                             self3.state.ui.working_key = WorkingRenameKey::None;
@@ -613,8 +614,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
                     egui::Layout::left_to_right(egui::Align::Min),
                     |ui| {
-                        for idx in 0..3 {
-                            let id = &mut comp.points[idx];
+                        for (idx, id) in comp.points.iter_mut().enumerate() {
                             let check = id.clone();
                             let disp = match id {
                                 VertexId::Named(n) => n.to_string(),

@@ -1,5 +1,5 @@
+use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign};
 use bitfield_struct::bitfield;
-use bitflags::bitflags;
 use glam::{Mat4, Vec2, Vec3, Vec4};
 
 #[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -54,7 +54,7 @@ pub enum RenderPass {
 }
 
 
-#[derive(Copy, Clone, Debug, bytemuck::Zeroable)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, bytemuck::Zeroable)]
 #[repr(i32)]
 pub enum RenderMode {
     Beatcraft = 0,
@@ -62,6 +62,14 @@ pub enum RenderMode {
     EditorWireFrame = 2,
 }
 
+/// Describes a billboard effect.
+/// Shader Layout:
+/// ```md
+///      f0  f1  f2  f3
+///   N   ORIGIN   | _
+/// N+1    AXIS    | _
+/// N+2   NORMAL   | LOCK
+/// ```
 #[derive(Copy, Clone, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
 pub struct BillboardDesc {
@@ -75,11 +83,13 @@ pub struct BillboardDesc {
     pub normal: Vec3,
     /// Whether to keep the mesh upright instead of being constrained
     /// to the rotation axis.
-    pub lock_up: f32
+    pub camera_lock: f32
 }
 
 /// Indicates which color index to use
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, bytemuck::Zeroable)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, bytemuck::Zeroable, bytemuck::NoUninit)]
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(from = "i32", into = "i32")]
 #[repr(i32)]
 pub enum ColorLayer {
     #[default]
@@ -91,12 +101,36 @@ pub enum ColorLayer {
     L5 = 5,
     L6 = 6,
     L7 = 7,
+    OutOfBounds = 8,
 }
 
+impl From<i32> for ColorLayer {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::L0,
+            1 => Self::L1,
+            2 => Self::L2,
+            3 => Self::L3,
+            4 => Self::L4,
+            5 => Self::L5,
+            6 => Self::L6,
+            7 => Self::L7,
+            _ => Self::OutOfBounds,
+        }
+    }
+}
+
+impl From<ColorLayer> for i32 {
+    fn from(value: ColorLayer) -> Self {
+        value as _
+    }
+}
 /// Indicates what render passes the vertex participates in.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, bytemuck::Zeroable)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, bytemuck::Zeroable, bytemuck::NoUninit)]
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(from = "i32", into = "i32")]
 #[repr(i32)]
-pub enum MaterialLayer {
+pub enum MaterialType {
     /// Black physical material, like the runway, or towers.
     /// Samples and mixes with Bloomfog.
     /// Appears in passes: `Normal`
@@ -129,6 +163,28 @@ pub enum MaterialLayer {
     Arc = 7,
 }
 
+impl From<MaterialType> for i32 {
+    fn from(value: MaterialType) -> Self {
+        value as _
+    }
+}
+
+impl From<i32> for MaterialType {
+    fn from(value: i32) -> Self {
+        match value {
+            0 => Self::Solid,
+            1 => Self::SolidLight,
+            2 => Self::TranslucentLight,
+            3 => Self::TintedSolid,
+            4 => Self::Note,
+            5 => Self::Arrow,
+            6 => Self::Obstacle,
+            7 => Self::Arc,
+            _ => Self::Solid,
+        }
+    }
+}
+
 #[bitfield(u8, order = Msb)]
 pub struct WallSides {
     #[bits(4)]
@@ -140,26 +196,20 @@ pub struct WallSides {
 }
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, bytemuck::Zeroable)]
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum ShaderStyle {
+    #[serde(skip)]
     #[default]
     None = 0,
     Circle = 1,
 }
-impl ShaderStyle {
-    const fn into_bits(self) -> u8 {
-        self as _
-    }
-    const fn from_bits(value: u8) -> Self {
-        match value {
-            1 => Self::Circle,
-            _ => Self::None,
-        }
-    }
-}
 
 #[bitfield(u32, order = Msb)]
-#[derive(PartialEq, Eq, bytemuck::Zeroable)]
+#[derive(PartialEq, Eq, bytemuck::Zeroable, bytemuck::Pod)]
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(from = "[u32; 1]", into = "[u32; 1]")]
 pub struct MaterialFlags {
     /// Intended for spectrogram towers,
     /// forces the render color to solid black.
@@ -182,13 +232,13 @@ pub struct MaterialFlags {
     pub billboard_index: u8,
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, bytemuck::Zeroable)]
+#[derive(Copy, Clone, Debug, PartialEq, bytemuck::NoUninit, bytemuck::Zeroable)]
 #[repr(C)]
 pub struct MaterialData {
     /// Which color channel the vertex samples from.
     pub color_layer: ColorLayer,
     /// Which material type the vertex is.
-    pub material_layer: MaterialLayer,
+    pub material_layer: MaterialType,
     /// Extra data to control vertex behavior in the shader.
     pub flags: MaterialFlags,
 }
@@ -208,6 +258,23 @@ pub struct MeshBuilder {
     billboards: Vec<BillboardDesc>,
 }
 
+impl ShaderStyle {
+    pub const fn is_none(&self) -> bool {
+        matches!(self, Self::None)
+    }
+    pub const fn as_u8(&self) -> u8 {
+        *self as _
+    }
+    const fn into_bits(self) -> u8 {
+        self as _
+    }
+    const fn from_bits(value: u8) -> Self {
+        match value {
+            1 => Self::Circle,
+            _ => Self::None,
+        }
+    }
+}
 
 impl InstanceData {
     pub fn new(clipping_plane: Vec4, model: Mat4, colors: [Vec4; 8]) -> Self {
@@ -343,6 +410,52 @@ impl GameObjectInstanceData {
 
 }
 
+impl BillboardDesc {
+    pub fn new(
+        origin: Vec3,
+        axis: Vec3,
+        normal: Vec3,
+        camera_lock: bool,
+    ) -> Self {
+        Self {
+            origin,
+            _skip1: Default::default(),
+            axis,
+            _skip2: Default::default(),
+            normal,
+            camera_lock: if camera_lock { 1. } else { 0. },
+        }
+    }
+}
+
+impl MaterialData {
+    pub const fn empty() -> Self {
+        Self {
+            color_layer: ColorLayer::L0,
+            material_layer: MaterialType::Solid,
+            flags: MaterialFlags::new(),
+        }
+    }
+    pub fn new(color_layer: ColorLayer, material_layer: MaterialType, flags: MaterialFlags) -> Self {
+        Self {
+            color_layer,
+            material_layer,
+            flags,
+        }
+    }
+    pub fn with_color_layer(mut self, layer: ColorLayer) -> Self {
+        self.color_layer = layer;
+        self
+    }
+    pub fn with_material(mut self, material: MaterialType) -> Self {
+        self.material_layer = material;
+        self
+    }
+    pub fn with_flags(mut self, flags: MaterialFlags) -> Self {
+        self.flags = flags;
+        self
+    }
+}
 
 impl From<InstanceData> for GameObjectInstanceData {
     fn from(value: InstanceData) -> Self {
@@ -421,6 +534,7 @@ impl MeshBuilder {
         Ok(())
     }
 
+    #[allow(clippy::type_complexity)]
     /// returns frozen lists of data, ready to be uploaded to the GPU
     pub fn finalize(self) -> (Box<[Vec4]>, Box<[Vec4]>, Box<[MaterialData]>, Box<[BillboardDesc]>) {
         (
@@ -432,9 +546,91 @@ impl MeshBuilder {
     }
 }
 
+impl BitOr for WallSides {
+    type Output = Self;
+    fn bitor(self, rhs: Self) -> Self::Output {
+        WallSides::from_bits(self.into_bits() | rhs.into_bits())
+    }
+}
+impl BitAnd for WallSides {
+    type Output = Self;
+    fn bitand(self, rhs: Self) -> Self::Output {
+        WallSides::from_bits(self.into_bits() & rhs.into_bits())
+    }
+}
 
 
+impl From<[u32; 1]> for MaterialFlags {
+    fn from(value: [u32; 1]) -> Self {
+        let [x] = value;
+        x.into()
+    }
+}
 
+impl From<MaterialFlags> for [u32; 1] {
+    fn from(value: MaterialFlags) -> Self {
+        [value.into()]
+    }
+}
+
+
+impl MaterialFlags {
+    pub fn is_empty(&self) -> bool {
+        self.0 == 0
+    }
+}
+
+impl BitOr<WallSides> for MaterialFlags {
+    type Output = Self;
+    fn bitor(self, rhs: WallSides) -> Self::Output {
+        self.with_wall_sides(self.wall_sides() | rhs)
+    }
+}
+
+impl BitAnd<WallSides> for MaterialFlags {
+    type Output = Self;
+    fn bitand(self, rhs: WallSides) -> Self::Output {
+        self.with_wall_sides(self.wall_sides() & rhs)
+    }
+}
+
+impl BitOr for MaterialFlags {
+    type Output = Self;
+    fn bitor(self, rhs: Self) -> Self::Output {
+        Self::from_bits(self.into_bits() | rhs.into_bits())
+    }
+}
+
+impl BitAnd for MaterialFlags {
+    type Output = Self;
+    fn bitand(self, rhs: Self) -> Self::Output {
+        Self::from_bits(self.into_bits() & rhs.into_bits())
+    }
+}
+
+impl BitOrAssign<WallSides> for MaterialFlags {
+    fn bitor_assign(&mut self, rhs: WallSides) {
+        *self = *self | rhs
+    }
+}
+
+impl BitAndAssign<WallSides> for MaterialFlags {
+    fn bitand_assign(&mut self, rhs: WallSides) {
+        *self = *self & rhs
+    }
+}
+
+impl BitOrAssign for MaterialFlags {
+    fn bitor_assign(&mut self, rhs: Self) {
+        *self = *self | rhs
+    }
+}
+
+impl BitAndAssign for MaterialFlags {
+    fn bitand_assign(&mut self, rhs: Self) {
+        *self = *self & rhs
+    }
+}
 
 
 
