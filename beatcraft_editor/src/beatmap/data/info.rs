@@ -1,14 +1,10 @@
 use bs_mapping_data::{
-    custom_info_v2::{
-        DifficultyBeatmapCustomDataV2, DifficultySetCustomDataV2, InfoCustomDataV2,
-    },
+    AnyEnvironment, InfoFile, InfoVersion, MapCharacteristic, MapDifficulty, RGBAColor,
+    custom_info_v2::{DifficultyBeatmapCustomDataV2, DifficultySetCustomDataV2, InfoCustomDataV2},
     info_v2::{
         CharacteristicSetV2, ColorSchemeInnerV2, ColorSchemeV2, DifficultyBeatmapV2, InfoV2,
     },
-    info_v4::{
-        AudioInfoV4, ColorSchemeV4, DifficultyBeatmapV4, InfoV4, MapAuthorsV4, SongInfoV4,
-    },
-    AnyEnvironment, InfoFile, InfoVersion, MapCharacteristic, MapDifficulty, RGBAColor,
+    info_v4::{AudioInfoV4, ColorSchemeV4, DifficultyBeatmapV4, InfoV4, MapAuthorsV4, SongInfoV4},
 };
 use glam::Vec4;
 use num_traits::ToPrimitive;
