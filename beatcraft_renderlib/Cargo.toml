@@ -5,12 +5,12 @@ edition = "2024"
 license = "LPGL-3"
 
 [dependencies]
-glam = { version = "0.34.3", features = ["bytemuck"] }
-bytemuck = { version = "1.25.2", features = ["derive"] }
-bitfield-struct = { version = "0.13.0" }
-thiserror = "2.0.21"
+glam = { version = "0.34", features = ["bytemuck"] }
+bytemuck = { version = "1", features = ["derive"] }
+bitfield-struct = { version = "0.13" }
+thiserror = "2"
 serde = { version = "1", features = ["derive"] }
-indexmap = { version = "2.15.0", features = ["serde"] }
+indexmap = { version = "2", features = ["serde"] }
 
 #bs-mapping-data = { path = "../../BsDataUtils/bs_mapping_data" }
 bs-mapping-data = { git = "https://github.com/TotalBS-Dev/BsDataUtils" }
