@@ -1,14 +1,16 @@
-use beatmap_core::beatmap::{BombCustomData, ChainCustomData, CustomData, NoteColor, NoteCustomData, ObstacleCustomData};
+use crate::data::map_editing::values::ArcMidAnchorModeValue;
+use beatmap_core::RuntimeData;
+use beatmap_core::beatmap::{
+    BombCustomData, ChainCustomData, CustomData, NoteColor, NoteCustomData, ObstacleCustomData,
+};
+use beatmap_core::tracks_rs::animation::track::{PathPropertiesMap, Track};
+use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
+use bs_mapping_data::animation::PointDefinitionKeyframes;
 use bs_mapping_data::custom_data::{OptVec2, OptVec3, OptVec4};
 use bs_mapping_data::{ArcMidAnchorMode, Color, CutDirection};
 use glam::Vec4;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use beatmap_core::RuntimeData;
-use beatmap_core::tracks_rs::animation::track::{PathPropertiesMap, Track};
-use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
-use bs_mapping_data::animation::PointDefinitionKeyframes;
-use crate::data::map_editing::values::ArcMidAnchorModeValue;
 
 #[derive(Clone, Debug, Default)]
 pub struct LoopTracker<'l> {
@@ -221,16 +223,10 @@ impl Resolver for OptVec2 {
                 let y: Option<f32> = Value::BaseValue(y.clone()).resolve(values, lt)?;
                 Ok(OptVec2([x, y]))
             }
-            Value::BaseValue(BaseValue::F32(f)) => {
-                Ok(OptVec2([Some(*f), None]))
-            }
-            Value::BaseValue(BaseValue::I32(i)) => {
-                Ok(OptVec2([Some(*i as f32), None]))
-            }
-            Value::BaseValue(BaseValue::None) => {
-                Ok(OptVec2([None, None]))
-            }
-            _ => Err(ResolveError::WrongType(value.type_name()))
+            Value::BaseValue(BaseValue::F32(f)) => Ok(OptVec2([Some(*f), None])),
+            Value::BaseValue(BaseValue::I32(i)) => Ok(OptVec2([Some(*i as f32), None])),
+            Value::BaseValue(BaseValue::None) => Ok(OptVec2([None, None])),
+            _ => Err(ResolveError::WrongType(value.type_name())),
         }
     }
 }
@@ -263,16 +259,10 @@ impl Resolver for OptVec3 {
                 let y: Option<f32> = Value::BaseValue(y.clone()).resolve(values, lt)?;
                 Ok(OptVec3([x, y, None]))
             }
-            Value::BaseValue(BaseValue::F32(f)) => {
-                Ok(OptVec3([Some(*f), None, None]))
-            }
-            Value::BaseValue(BaseValue::I32(i)) => {
-                Ok(OptVec3([Some(*i as f32), None, None]))
-            }
-            Value::BaseValue(BaseValue::None) => {
-                Ok(OptVec3([None, None, None]))
-            }
-            _ => Err(ResolveError::WrongType(value.type_name()))
+            Value::BaseValue(BaseValue::F32(f)) => Ok(OptVec3([Some(*f), None, None])),
+            Value::BaseValue(BaseValue::I32(i)) => Ok(OptVec3([Some(*i as f32), None, None])),
+            Value::BaseValue(BaseValue::None) => Ok(OptVec3([None, None, None])),
+            _ => Err(ResolveError::WrongType(value.type_name())),
         }
     }
 }
@@ -315,16 +305,10 @@ impl Resolver for OptVec4 {
                 let y: Option<f32> = Value::BaseValue(y.clone()).resolve(values, lt)?;
                 Ok(OptVec4([x, y, None, None]))
             }
-            Value::BaseValue(BaseValue::F32(f)) => {
-                Ok(OptVec4([Some(*f), None, None, None]))
-            }
-            Value::BaseValue(BaseValue::I32(i)) => {
-                Ok(OptVec4([Some(*i as f32), None, None, None]))
-            }
-            Value::BaseValue(BaseValue::None) => {
-                Ok(OptVec4([None, None, None, None]))
-            }
-            _ => Err(ResolveError::WrongType(value.type_name()))
+            Value::BaseValue(BaseValue::F32(f)) => Ok(OptVec4([Some(*f), None, None, None])),
+            Value::BaseValue(BaseValue::I32(i)) => Ok(OptVec4([Some(*i as f32), None, None, None])),
+            Value::BaseValue(BaseValue::None) => Ok(OptVec4([None, None, None, None])),
+            _ => Err(ResolveError::WrongType(value.type_name())),
         }
     }
 }
@@ -402,8 +386,7 @@ impl Resolver for ArcMidAnchorMode {
         value: &'l Value,
         values: &HashMap<String, Value>,
         mut lt: LoopTracker<'l>,
-    ) -> Result<Self, ResolveError>
-    {
+    ) -> Result<Self, ResolveError> {
         match value {
             Value::BaseValue(BaseValue::Reference(r)) => {
                 lt.check(r)?;
@@ -411,19 +394,19 @@ impl Resolver for ArcMidAnchorMode {
                     None => Err(ResolveError::MissingValue(r.to_string())),
                     Some(v) => v.resolve(values, lt),
                 }
-            },
+            }
             Value::BaseValue(BaseValue::I32(i)) => {
                 if !(0..=2).contains(i) {
                     return Err(ResolveError::OutOfRange {
                         got: *i,
                         low: 0,
-                        high: 2
+                        high: 2,
                     });
                 }
                 let mode = ArcMidAnchorMode::try_from(*i as u8).unwrap();
                 Ok(mode)
-            },
-            _ => Err(ResolveError::WrongType(value.type_name()))
+            }
+            _ => Err(ResolveError::WrongType(value.type_name())),
         }
     }
 }
@@ -495,13 +478,16 @@ impl crate::data::map_editing::object_data::CustomData {
             Some(a) => {
                 let mut types = ahash::HashMap::default();
                 types.insert("uninteractable".to_string(), WrapBaseValueType::Float);
-                Some(PathPropertiesMap::from_path_animation(
-                    a,
-                    &types,
-                    &mut rt.base_provider_context,
-                    point_definitions,
-                ).unwrap())
-            },
+                Some(
+                    PathPropertiesMap::from_path_animation(
+                        a,
+                        &types,
+                        &mut rt.base_provider_context,
+                        point_definitions,
+                    )
+                    .unwrap(),
+                )
+            }
             None => None,
         };
         let mut tracks = Vec::new();
@@ -518,8 +504,14 @@ impl crate::data::map_editing::object_data::CustomData {
         Ok(CustomData {
             custom_njs_offset: self.custom_njs_offset.resolve(values, Default::default())?,
             custom_njs: self.custom_njs.resolve(values, Default::default())?,
-            local_rotation: self.local_rotation.resolve(values, Default::default())?.to_quat(glam::EulerRot::YXZ),
-            world_rotation: self.world_rotation.resolve(values, Default::default())?.to_quat(glam::EulerRot::YXZ),
+            local_rotation: self
+                .local_rotation
+                .resolve(values, Default::default())?
+                .to_quat(glam::EulerRot::YXZ),
+            world_rotation: self
+                .world_rotation
+                .resolve(values, Default::default())?
+                .to_quat(glam::EulerRot::YXZ),
             coordinates: self.coordinates.resolve(values, Default::default())?,
             animation,
             tracks,
@@ -536,7 +528,9 @@ impl crate::data::map_editing::object_data::NoteCustomData {
     ) -> Result<NoteCustomData, ResolveError> {
         Ok(NoteCustomData {
             base: self.base.resolve(values, rt, point_definitions)?,
-            disable_note_gravity: self.disable_note_gravity.resolve(values, Default::default())?,
+            disable_note_gravity: self
+                .disable_note_gravity
+                .resolve(values, Default::default())?,
             disable_note_look: self.disable_note_look.resolve(values, Default::default())?,
             spawn_effect: self.spawn_effect.resolve(values, Default::default())?,
             disable_debris: self.disable_debris.resolve(values, Default::default())?,
@@ -553,7 +547,9 @@ impl crate::data::map_editing::object_data::BombCustomData {
     ) -> Result<BombCustomData, ResolveError> {
         Ok(BombCustomData {
             base: self.base.resolve(values, rt, point_definitions)?,
-            disable_note_gravity: self.disable_note_gravity.resolve(values, Default::default())?,
+            disable_note_gravity: self
+                .disable_note_gravity
+                .resolve(values, Default::default())?,
         })
     }
 }
@@ -580,7 +576,9 @@ impl crate::data::map_editing::object_data::ChainCustomData {
     ) -> Result<ChainCustomData, ResolveError> {
         Ok(ChainCustomData {
             base: self.base.resolve(values, rt, point_definitions)?,
-            disable_note_gravity: self.disable_note_gravity.resolve(values, Default::default())?,
+            disable_note_gravity: self
+                .disable_note_gravity
+                .resolve(values, Default::default())?,
             disable_note_look: self.disable_note_look.resolve(values, Default::default())?,
             spawn_effect: self.spawn_effect.resolve(values, Default::default())?,
             disable_debris: self.disable_debris.resolve(values, Default::default())?,

@@ -1,10 +1,10 @@
 use std::mem;
 
 use crate::RefDuper;
-use beatcraft_renderlib::mesh::{NormalId, UvId, VertexId};
 use crate::editor::DataSwap;
 use crate::light_mesh::{LightMesh, Part};
 use anyhow::Result;
+use beatcraft_renderlib::mesh::{NormalId, UvId, VertexId};
 use glam::{Vec2, Vec3};
 use indexmap::IndexMap;
 use indexmap::map::MutableKeys;

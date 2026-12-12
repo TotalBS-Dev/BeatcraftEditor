@@ -4,15 +4,9 @@ use glam::Vec2;
 
 use crate::editor::App;
 use crate::ui_elements::vec2_row;
-use crate::{editor, ContextScrollExt, RefDuper};
+use crate::{ContextScrollExt, RefDuper, editor};
 
-pub fn draw_mirror_view(
-    s: &mut App,
-    ui: &mut Ui,
-    gl: &glow::Context,
-    shift: bool,
-    ctrl: bool,
-) {
+pub fn draw_mirror_view(s: &mut App, ui: &mut Ui, gl: &glow::Context, shift: bool, ctrl: bool) {
     let rd = RefDuper;
     let s2 = unsafe { rd.detach_mut_ref(s) };
     let s3 = unsafe { rd.detach_mut_ref(s) };

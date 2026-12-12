@@ -1,6 +1,6 @@
+use crate::BUTTON_ROW_HEIGHT;
 use crate::math_interpreter::MapIndexable;
 use num_traits::Num;
-use crate::BUTTON_ROW_HEIGHT;
 
 pub struct MathDragValue<'a, T: MapIndexable> {
     value: &'a mut f32,
@@ -66,7 +66,8 @@ impl<'a, T: MapIndexable> egui::Widget for MathDragValue<'a, T> {
             let cancel = ui.input(|i| i.key_pressed(egui::Key::Escape));
 
             if commit {
-                if let Some(result) = crate::math_interpreter::eval_inner(&text, self.vars, self.degrees)
+                if let Some(result) =
+                    crate::math_interpreter::eval_inner(&text, self.vars, self.degrees)
                 {
                     *self.value = result;
                 }

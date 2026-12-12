@@ -5,7 +5,6 @@ use crate::editor::{ActionType, Camera, ViewPlacement};
 use beatcraft_renderlib::mesh::{CameraData, EnvPlacementData, EventGroup, IdList, TypeData};
 use beatcraft_renderlib::shader_data::{MaterialType, ShaderStyle};
 
-
 pub trait ShaderStyleExt {
     fn is_none(&self) -> bool;
     fn as_u8(&self) -> u8;
@@ -63,7 +62,6 @@ impl MaterialTypeExt for MaterialType {
     }
 }
 
-
 impl From<&ViewPlacement> for EnvPlacementData {
     fn from(value: &ViewPlacement) -> Self {
         let mut step = Vec::new();
@@ -92,19 +90,11 @@ impl From<&ViewPlacement> for EnvPlacementData {
 }
 
 pub trait EnvPlacementDataExt {
-    fn to_view(
-        &self,
-        resource_location: Option<String>,
-        path: Option<PathBuf>,
-    ) -> ViewPlacement;
+    fn to_view(&self, resource_location: Option<String>, path: Option<PathBuf>) -> ViewPlacement;
 }
 
 impl EnvPlacementDataExt for EnvPlacementData {
-    fn to_view(
-        &self,
-        resource_location: Option<String>,
-        path: Option<PathBuf>,
-    ) -> ViewPlacement {
+    fn to_view(&self, resource_location: Option<String>, path: Option<PathBuf>) -> ViewPlacement {
         let mut id_step = IdList::default();
         for s in self.id_step.iter() {
             id_step.push(*s);

@@ -7,8 +7,8 @@ use glam::{Quat, Vec2, Vec3, Vec4};
 use indexmap::IndexMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
+use crate::shader_data::{ColorLayer, MaterialFlags, MaterialType, ShaderStyle};
 use bs_mapping_data::easing::Easing;
-use crate::shader_data::{MaterialType, MaterialFlags, ShaderStyle, ColorLayer};
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq, Clone, Hash)]
 #[serde(untagged)]
@@ -75,7 +75,6 @@ impl AsRef<NormalId> for NormalId {
         self
     }
 }
-
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum VertRefData {
@@ -523,7 +522,7 @@ impl LightGroup {
             Self::BackLasers,
             Self::RingLights,
         ]
-            .into_iter()
+        .into_iter()
     }
 }
 
@@ -781,7 +780,10 @@ impl Serialize for TypeData {
 impl<'de> Deserialize<'de> for TypeData {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
-        #[serde(untagged, expecting = "an empty object, `axis`, or `angles` and `deltas`")]
+        #[serde(
+            untagged,
+            expecting = "an empty object, `axis`, or `angles` and `deltas`"
+        )]
         enum Repr {
             Spinning {
                 axis: Vec3,
@@ -796,7 +798,15 @@ impl<'de> Deserialize<'de> for TypeData {
 
         Ok(match Repr::deserialize(deserializer)? {
             Repr::Spinning { axis } => TypeData::Spinning { axis },
-            Repr::Rings { angles, deltas, starts } => TypeData::Rings { angles, deltas, starts },
+            Repr::Rings {
+                angles,
+                deltas,
+                starts,
+            } => TypeData::Rings {
+                angles,
+                deltas,
+                starts,
+            },
             Repr::Empty(_) => TypeData::None,
         })
     }
@@ -875,19 +885,16 @@ mod triangle_data_serde {
             Id,
             Id,
             Id,
-            #[serde(default, skip_serializing_if = "Option::is_none")]
-            Option<MaterialFlags>,
+            #[serde(default, skip_serializing_if = "Option::is_none")] Option<MaterialFlags>,
         ),
         Uv(
             Id,
             Id,
-            #[serde(default, skip_serializing_if = "Option::is_none")]
-            Option<MaterialFlags>,
+            #[serde(default, skip_serializing_if = "Option::is_none")] Option<MaterialFlags>,
         ),
         BareFlagged(
             Id,
-            #[serde(default, skip_serializing_if = "Option::is_none")]
-            Option<MaterialFlags>,
+            #[serde(default, skip_serializing_if = "Option::is_none")] Option<MaterialFlags>,
         ),
         Bare(Id),
     }
@@ -987,8 +994,7 @@ mod data_tests {
 
     #[test]
     fn test_deserialize() -> anyhow::Result<()> {
-        let _setup: Value =
-            serde_json::from_str(include_str!("../../local/old/test_mesh.json"))?;
+        let _setup: Value = serde_json::from_str(include_str!("../../local/old/test_mesh.json"))?;
 
         let data = serde_json::to_string(&_setup)?;
 

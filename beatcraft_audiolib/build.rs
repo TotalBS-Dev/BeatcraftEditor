@@ -1,16 +1,14 @@
 use std::env;
 use std::path::PathBuf;
 
-
 fn main() {
     if env::var_os("CARGO_FEATURE_LINK_OPEN_AL").is_some() {
         println!("cargo:rustc-link-lib=openal");
     }
-    
+
     println!("cargo:rerun-if-changed=wrapper.h");
 
-    let mut bindings = bindgen::Builder::default()
-        .header("wrapper.h");
+    let mut bindings = bindgen::Builder::default().header("wrapper.h");
 
     if env::var_os("CARGO_FEATURE_LINK_OPEN_AL").is_some() {
         bindings = bindings
@@ -32,7 +30,4 @@ fn main() {
     bindings
         .write_to_file(out_path.join("al_bindings.rs"))
         .expect("Couldn't write bindings");
-
-
-
 }

@@ -96,8 +96,16 @@ impl egui::Widget for AngleDial<'_> {
     fn ui(self, ui: &mut egui::Ui) -> egui::Response {
         let unit = ui.spacing().interact_size.y;
         let avail = ui.available_size();
-        let x = if avail.x.is_finite() { avail.x } else { unit * 3.0 };
-        let y = if avail.y.is_finite() { avail.y } else { unit * 3.0 };
+        let x = if avail.x.is_finite() {
+            avail.x
+        } else {
+            unit * 3.0
+        };
+        let y = if avail.y.is_finite() {
+            avail.y
+        } else {
+            unit * 3.0
+        };
         let side = x.min(y);
 
         let (rect, mut response) =
@@ -107,39 +115,40 @@ impl egui::Widget for AngleDial<'_> {
         let radius = (side * 0.5 - 1.0).max(1.0);
 
         if (response.clicked() || response.dragged())
-            && let Some(pos) = response.interact_pointer_pos() {
-                let d = pos - center;
-                if d.length() > 1.0 {
-                    let mut new =
-                        (d.y.atan2(d.x).to_degrees() - self.zero_angle).rem_euclid(360.0);
+            && let Some(pos) = response.interact_pointer_pos()
+        {
+            let d = pos - center;
+            if d.length() > 1.0 {
+                let mut new = (d.y.atan2(d.x).to_degrees() - self.zero_angle).rem_euclid(360.0);
 
-                    let arc = self.arc;
-                    let in_range = |a: f32| arc.is_none_or(|(s, e)| in_arc(a, s, e));
+                let arc = self.arc;
+                let in_range = |a: f32| arc.is_none_or(|(s, e)| in_arc(a, s, e));
 
-                    if let Some((s, e)) = arc
-                        && !in_range(new) {
-                            new = if angle_dist(new, s) <= angle_dist(new, e) {
-                                s.rem_euclid(360.0)
-                            } else {
-                                e.rem_euclid(360.0)
-                            };
-                        }
+                if let Some((s, e)) = arc
+                    && !in_range(new)
+                {
+                    new = if angle_dist(new, s) <= angle_dist(new, e) {
+                        s.rem_euclid(360.0)
+                    } else {
+                        e.rem_euclid(360.0)
+                    };
+                }
 
-                    if self.snap
-                        && let Some(n) = self
-                            .notches
-                            .iter()
-                            .filter(|n| in_range(n.0))
-                            .min_by(|a, b| angle_dist(a.0, new).total_cmp(&angle_dist(b.0, new)))
-                        {
-                            new = n.0;
-                        }
-                    if new != *self.value {
-                        *self.value = new;
-                        response.mark_changed();
-                    }
+                if self.snap
+                    && let Some(n) = self
+                        .notches
+                        .iter()
+                        .filter(|n| in_range(n.0))
+                        .min_by(|a, b| angle_dist(a.0, new).total_cmp(&angle_dist(b.0, new)))
+                {
+                    new = n.0;
+                }
+                if new != *self.value {
+                    *self.value = new;
+                    response.mark_changed();
                 }
             }
+        }
 
         let value = *self.value;
         response.widget_info(|| egui::WidgetInfo::slider(ui.is_enabled(), value as f64, ""));
@@ -155,7 +164,10 @@ impl egui::Widget for AngleDial<'_> {
                 let img_side = radius * std::f32::consts::SQRT_2 * 0.9;
                 let img_rect = egui::Rect::from_center_size(center, egui::Vec2::splat(img_side));
                 egui::Image::new(src)
-                    .rotate(value.to_radians() + self.image_angle.to_radians(), egui::Vec2::splat(0.5))
+                    .rotate(
+                        value.to_radians() + self.image_angle.to_radians(),
+                        egui::Vec2::splat(0.5),
+                    )
                     .paint_at(ui, img_rect);
             }
 
@@ -181,20 +193,24 @@ impl egui::Widget for AngleDial<'_> {
 
             for &(angle, _len, _color) in self.notches {
                 if let Some((s, e)) = self.arc
-                    && !in_arc(angle, s, e) {
-                        continue;
-                    }
+                    && !in_arc(angle, s, e)
+                {
+                    continue;
+                }
             }
 
             for &(angle, len, color) in self.notches {
                 let d = dir(angle + self.zero_angle);
-                let width = if angle_dist(angle, value) < 0.01 { 2.0 } else { 1.0f32 };
+                let width = if angle_dist(angle, value) < 0.01 {
+                    2.0
+                } else {
+                    1.0f32
+                };
                 painter.line_segment(
                     [center + d * radius, center + d * (radius - len).max(0.0)],
                     egui::Stroke::new(width, color),
                 );
             }
-
 
             if self.show_line {
                 const W: f32 = 2.0;

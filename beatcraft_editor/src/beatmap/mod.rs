@@ -1,17 +1,26 @@
 use crate::config::ProjectType;
 use crate::data::map_editing::{EditingData, GlobalEditingData};
-use crate::editor::{App, EditorContext, HistoryEntry, MINECRAFT_F, RoutineAction, SOURCE_CODE_F, Selection, ViewStyle, setup_fonts};
+use crate::editor::{
+    App, EditorContext, HistoryEntry, MINECRAFT_F, RoutineAction, SOURCE_CODE_F, Selection,
+    ViewStyle, setup_fonts,
+};
 use crate::light_mesh::LightMesh;
 use crate::render::{GpuMesh, GridType, MeshDrawCall, Renderer};
 use crate::widgets::ImageCard;
-use crate::{BUTTON_ROW_HEIGHT, ContextScrollExt, DB_AUDIO, DB_DATA, DB_LOGIC, DB_MAIN, MISSING_EDITOR_ICON, RefDuper, UnsafeMutRef, editor, get_data_folder};
+use crate::{
+    BUTTON_ROW_HEIGHT, ContextScrollExt, DB_AUDIO, DB_DATA, DB_LOGIC, DB_MAIN, MISSING_EDITOR_ICON,
+    RefDuper, UnsafeMutRef, editor, get_data_folder,
+};
 use beatcraft_audiolib::{Audio, AudioError, AudioSystem, NativeOpenAL};
 use beatcraft_renderlib::mesh::LightMeshData;
 use beatcraft_renderlib::shader_data::{GameObjectInstanceData, InstanceData};
 use beatmap_core::proc::hex;
 use chrono::SubsecRound;
 use eframe::glow::{self, Context, HasContext};
-use egui::{Align, Align2, Color32, DragValue, FontId, Id, ImageSource, Label, Pos2, Rect, RichText, ScrollArea, Sense, TextEdit, TextStyle, TextWrapMode, Ui, ValueFormat, WidgetText};
+use egui::{
+    Align, Align2, Color32, DragValue, FontId, Id, ImageSource, Label, Pos2, Rect, RichText,
+    ScrollArea, Sense, TextEdit, TextStyle, TextWrapMode, Ui, ValueFormat, WidgetText,
+};
 use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
 use indexmap::IndexMap;
 use rand::rngs::ThreadRng;
@@ -22,21 +31,31 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 
-use self::data::obstacle_font::{HorizontalAlign, ObstacleFont, ObstacleFontData, TextLayout, VerticalAlign};
+use self::data::obstacle_font::{
+    HorizontalAlign, ObstacleFont, ObstacleFontData, TextLayout, VerticalAlign,
+};
 use self::object::GameObjectExt;
 use bs_mapping_data::custom_info_v2::{DifficultyBeatmapCustomDataV2, DifficultySetCustomDataV2};
 use bs_mapping_data::info_v2::{CharacteristicSetV2, DifficultyBeatmapV2};
-use bs_mapping_data::{ArcMidAnchorMode, AudioDataFile, BeatmapFile, Color, CutDirection, InfoFile, MapCharacteristic, MapDifficulty, SampleBasedBpmRegions};
+use bs_mapping_data::{
+    ArcMidAnchorMode, AudioDataFile, BeatmapFile, Color, CutDirection, InfoFile, MapCharacteristic,
+    MapDifficulty, SampleBasedBpmRegions,
+};
 
 use crate::beatmap::data::info::{Info, InfoConversionError};
 use crate::beatmap::widgets::cut_direction_selector::{CutDirectionSelector, SelectorLayout};
 use crate::beatmap::widgets::song_overview::SongOverview;
 use crate::data::map_editing::object_data::ObjectSource;
 use crate::widgets::bar_slider::BarSlider;
-use crate::widgets::keybind_hint::{Corner, ExtensionAxis, ExtensionCorner, HintItem, KeybindHint, KeybindHintList};
+use crate::widgets::keybind_hint::{
+    Corner, ExtensionAxis, ExtensionCorner, HintItem, KeybindHint, KeybindHintList,
+};
 use crate::widgets::math_values::MathDragValue;
 use beatmap_core::beatmap::timeline::ObjectId;
-use beatmap_core::beatmap::{AnimationMode, ArrowType, BeatmapController, CHAIN_HEAD_HITBOX, CHAIN_LINK_HITBOX, GameObject, ObjectDescriptor, ObjectProperties, ObjectType, Precomputed, Visitor};
+use beatmap_core::beatmap::{
+    AnimationMode, ArrowType, BeatmapController, CHAIN_HEAD_HITBOX, CHAIN_LINK_HITBOX, GameObject,
+    ObjectDescriptor, ObjectProperties, ObjectType, Precomputed, Visitor,
+};
 use beatmap_core::math::HitBox;
 use beatmap_core::paths::Now;
 use beatmap_core::tracks_rs::time_types::SongTime;
@@ -47,9 +66,9 @@ pub mod data;
 pub mod event;
 pub mod object;
 pub mod render;
-pub mod widgets;
 #[cfg(test)]
 pub mod tests;
+pub mod widgets;
 
 pub static COLOR_NOTE_TOOL_ICON: ImageSource =
     egui::include_image!("../assets/textures/svg/color_note.svg");
@@ -60,13 +79,11 @@ pub static CHAIN_NOTE_TOOL_ICON: ImageSource =
 
 pub static OBSTACLE_TOOL_ICON: ImageSource =
     egui::include_image!("../assets/textures/svg/obstacle.svg");
-pub static ARC_TOOL_ICON: ImageSource =
-    egui::include_image!("../assets/textures/svg/arc.svg");
+pub static ARC_TOOL_ICON: ImageSource = egui::include_image!("../assets/textures/svg/arc.svg");
 pub static OBSTACLE_TEXT_TOOL_ICON: ImageSource =
     egui::include_image!("../assets/textures/svg/obstacle_text.svg");
 
-pub static EDIT_ICON: ImageSource =
-    egui::include_image!("../assets/textures/svg/edit_icon.svg");
+pub static EDIT_ICON: ImageSource = egui::include_image!("../assets/textures/svg/edit_icon.svg");
 pub static OPEN_MAP_ICON: ImageSource =
     egui::include_image!("../assets/textures/svg/open_map_icon.svg");
 pub static CREATE_MAP_ICON: ImageSource =
@@ -125,7 +142,7 @@ impl From<&CharacteristicSetV2> for BeatmapProjectSet {
         Self {
             set: value.beatmap_characteristic_name.clone(),
             diffs: value.difficulty_beatmaps.iter().map(Into::into).collect(),
-            custom_data: value.custom_data.clone()
+            custom_data: value.custom_data.clone(),
         }
     }
 }
@@ -216,7 +233,8 @@ impl PlacementObjectType {
             Self::Chain,
             Self::Arc,
             Self::Text,
-        ].into_iter()
+        ]
+        .into_iter()
     }
 
     pub fn key_name(&self) -> &'static str {
@@ -229,7 +247,6 @@ impl PlacementObjectType {
             Self::Text => "tool-text",
         }
     }
-
 }
 
 impl Display for PlacementObjectType {
@@ -312,7 +329,11 @@ impl Default for BombPlacementData {
 
 impl BombPlacementData {
     fn object_color(&mut self) -> ObjectColorRef<'_> {
-        ObjectColorRef::new(&mut self.color_mode, &mut self.custom_color, &mut self.gradient)
+        ObjectColorRef::new(
+            &mut self.color_mode,
+            &mut self.custom_color,
+            &mut self.gradient,
+        )
     }
 }
 
@@ -348,7 +369,11 @@ impl Default for ObstaclePlacementData {
 
 impl ObstaclePlacementData {
     fn object_color(&mut self) -> ObjectColorRef<'_> {
-        ObjectColorRef::new(&mut self.color_mode, &mut self.custom_color, &mut self.gradient)
+        ObjectColorRef::new(
+            &mut self.color_mode,
+            &mut self.custom_color,
+            &mut self.gradient,
+        )
     }
 }
 
@@ -534,7 +559,7 @@ pub enum MapLoadError {
     #[error("Audio Error: {0}")]
     AudioError(#[from] AudioError),
     #[error("Failed to convert info file: {0}")]
-    ConvertError(#[from] InfoConversionError)
+    ConvertError(#[from] InfoConversionError),
 }
 
 static DEFAULT_NOTE: &[u8] = include_bytes!("../assets/meshes/color_note.json");
@@ -802,11 +827,7 @@ struct ObjectColorRef<'c> {
 }
 
 impl<'c> ObjectColorRef<'c> {
-    fn new(
-        mode: &'c mut ColorMode,
-        color: &'c mut Vec4,
-        gradient: &'c mut String,
-    ) -> Self {
+    fn new(mode: &'c mut ColorMode, color: &'c mut Vec4, gradient: &'c mut String) -> Self {
         Self {
             mode,
             color,
@@ -824,8 +845,16 @@ fn note_color_selector<'c>(
     mut data: NoteColorRef<'c>,
     enable_gradient: bool,
 ) {
-    let left_str = app.data.locale.get("button-beatmap_editor-place-left").to_string();
-    let right_str = app.data.locale.get("button-beatmap_editor-place-right").to_string();
+    let left_str = app
+        .data
+        .locale
+        .get("button-beatmap_editor-place-left")
+        .to_string();
+    let right_str = app
+        .data
+        .locale
+        .get("button-beatmap_editor-place-right")
+        .to_string();
 
     let mut hovered = false;
     let mut rects = Vec::new();
@@ -855,7 +884,10 @@ fn note_color_selector<'c>(
 
     for (name, rect) in rects {
         KeybindHint::new(name, rect, &row.response)
-            .placement(ExtensionCorner::Exterior(Corner::TopRight, ExtensionAxis::Vertical))
+            .placement(ExtensionCorner::Exterior(
+                Corner::TopRight,
+                ExtensionAxis::Vertical,
+            ))
             .gap(-10.)
             .scale(0.75)
             .show(ui, &app.data.keymaps);
@@ -881,12 +913,32 @@ fn object_color_selector<'c>(
     obj: ObjectColorRef<'c>,
     enable_gradient: bool,
 ) {
-    let color_str = app.data.locale.get("label-beatmap_editor-place-color").to_string();
+    let color_str = app
+        .data
+        .locale
+        .get("label-beatmap_editor-place-color")
+        .to_string();
 
-    let default_color_str = app.data.locale.get("button-beatmap_editor-place-default-color").to_string();
-    let rgba_str = app.data.locale.get("button-beatmap_editor-place-custom-color").to_string();
-    let gradient_str = app.data.locale.get("button-beatmap_editor-place-gradient-color").to_string();
-    let gradient_tooltip = app.data.locale.get("tooltip-beatmap_editor-place-gradient-color-disabled").to_string();
+    let default_color_str = app
+        .data
+        .locale
+        .get("button-beatmap_editor-place-default-color")
+        .to_string();
+    let rgba_str = app
+        .data
+        .locale
+        .get("button-beatmap_editor-place-custom-color")
+        .to_string();
+    let gradient_str = app
+        .data
+        .locale
+        .get("button-beatmap_editor-place-gradient-color")
+        .to_string();
+    let gradient_tooltip = app
+        .data
+        .locale
+        .get("tooltip-beatmap_editor-place-gradient-color-disabled")
+        .to_string();
 
     let mut hovered = false;
     let mut rects = Vec::new();
@@ -935,7 +987,10 @@ fn object_color_selector<'c>(
 
     for (name, rect) in rects {
         KeybindHint::new(name, rect, &row.response)
-            .placement(ExtensionCorner::Exterior(Corner::TopRight, ExtensionAxis::Vertical))
+            .placement(ExtensionCorner::Exterior(
+                Corner::TopRight,
+                ExtensionAxis::Vertical,
+            ))
             .gap(-10.)
             .scale(0.75)
             .show(ui, &app.data.keymaps);
@@ -955,7 +1010,11 @@ fn object_color_selector<'c>(
             let mut col = egui::Rgba::from_rgba_premultiplied(rgba.x, rgba.y, rgba.z, rgba.w);
             let spacing = ui.spacing().interact_size;
             ui.spacing_mut().interact_size = egui::Vec2::new(width, BUTTON_ROW_HEIGHT);
-            egui::color_picker::color_edit_button_rgba(ui, &mut col, egui::color_picker::Alpha::OnlyBlend);
+            egui::color_picker::color_edit_button_rgba(
+                ui,
+                &mut col,
+                egui::color_picker::Alpha::OnlyBlend,
+            );
             ui.spacing_mut().interact_size = spacing;
             *rgba = Vec4::new(col.r(), col.g(), col.b(), col.a())
         }
@@ -1044,10 +1103,7 @@ impl App {
         let (sx, rx) = mpsc::channel();
         let title = self.data.locale.get("open-beatmap-title").to_string();
         thread::spawn(move || {
-            let Some(map_folder) = rfd::FileDialog::new()
-                .set_title(title)
-                .pick_folder()
-            else {
+            let Some(map_folder) = rfd::FileDialog::new().set_title(title).pick_folder() else {
                 tracing::debug!(target: DB_LOGIC, "Canceled opening beatmap");
                 return;
             };
@@ -1189,8 +1245,10 @@ impl App {
                                     setup_fonts(&[SOURCE_CODE_F, MINECRAFT_F], ui.ctx());
                                 }
                                 ui.memory_mut(|m| {
-                                    m.data
-                                        .insert_persisted(Id::unique("use_minecraft_font"), minecraft_font)
+                                    m.data.insert_persisted(
+                                        Id::unique("use_minecraft_font"),
+                                        minecraft_font,
+                                    )
                                 });
                             }
                         });
@@ -1215,10 +1273,10 @@ impl App {
                             'map_scope: {
                                 let map = self.map_editor.map.as_mut();
                                 'btn1: {
-                                    if ui.add_enabled(
-                                        map.is_some(),
-                                        egui::Button::new(close_map)
-                                    ).clicked() {
+                                    if ui
+                                        .add_enabled(map.is_some(), egui::Button::new(close_map))
+                                        .clicked()
+                                    {
                                         let Some(map) = map else { break 'btn1 };
                                         self.render.renderer.beatmap.seek(0.);
                                         self.history.clear();
@@ -1234,13 +1292,13 @@ impl App {
                                 }
                                 let has_controller = match map.as_ref() {
                                     Some(m) => m.controller.is_some(),
-                                    None => false
+                                    None => false,
                                 };
                                 'btn2: {
-                                    if ui.add_enabled(
-                                        has_controller,
-                                        egui::Button::new(close_diff)
-                                    ).clicked() {
+                                    if ui
+                                        .add_enabled(has_controller, egui::Button::new(close_diff))
+                                        .clicked()
+                                    {
                                         let Some(map) = map else { break 'btn2 };
                                         self.render.renderer.beatmap.seek(0.);
                                         map.controller = None;
@@ -1254,10 +1312,8 @@ impl App {
                                             // self.state.playback_speed = 1.;
                                         }
                                         self.history.clear();
-
                                     }
                                 }
-
                             }
                         });
 
@@ -1265,13 +1321,10 @@ impl App {
                             && map.controller.is_some()
                         {
                             ui.add_space(15.);
-                            ui.label(
-                                format!(
-                                    "{} [{}]",
-                                    map.info.song.title,
-                                    map.info.song.author,
-                                )
-                            );
+                            ui.label(format!(
+                                "{} [{}]",
+                                map.info.song.title, map.info.song.author,
+                            ));
                             if let Some((set, diff)) = map.selected_diff {
                                 let set = &map.sets[set];
                                 let diff = &set.diffs[diff];
@@ -1281,18 +1334,19 @@ impl App {
                         }
 
                         if !self.state.status.is_empty() && self.state.status_timer > 0. {
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                ui.label(
-                                    egui::RichText::new(&self.state.status)
-                                        .color(egui::Color32::from_rgb(140, 200, 140)),
-                                );
-                            });
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui.label(
+                                        egui::RichText::new(&self.state.status)
+                                            .color(egui::Color32::from_rgb(140, 200, 140)),
+                                    );
+                                },
+                            );
                         }
-
                     });
-                }
+                },
             );
-
         });
 
         egui::Panel::bottom("scrub_controls")
@@ -1307,7 +1361,7 @@ impl App {
                     Some(map) => match map.controller.as_ref() {
                         None => {
                             // No difficulty selected
-                        },
+                        }
                         Some((controller, _data)) => {
                             // In editor
                             ui.allocate_ui_with_layout(
@@ -1318,17 +1372,20 @@ impl App {
                                         && let Some(len) = audio.length_seconds()
                                     {
                                         let t = audio.position_seconds();
-                                        let time = format!("{} / {}", format_time(t), format_time(len));
-                                        let beat = format!("{:08.3} / {:08.3}", controller.runtime_data.seconds_to_beat(t), controller.runtime_data.seconds_to_beat(len));
+                                        let time =
+                                            format!("{} / {}", format_time(t), format_time(len));
+                                        let beat = format!(
+                                            "{:08.3} / {:08.3}",
+                                            controller.runtime_data.seconds_to_beat(t),
+                                            controller.runtime_data.seconds_to_beat(len)
+                                        );
                                         let center = ui.max_rect().center() - egui::vec2(0., 14.);
                                         let beat_pos = center + egui::vec2(275., 0.);
 
                                         // Song overview bar. Drawn before the beat label so the
                                         // label paints on top of it. Same row/size as the sliders.
-                                        let overview_rect = Rect::from_center_size(
-                                            center,
-                                            egui::vec2(300., 18.),
-                                        );
+                                        let overview_rect =
+                                            Rect::from_center_size(center, egui::vec2(300., 18.));
                                         let mut song_pos = t / len;
                                         let overview_resp = ui.put(
                                             overview_rect,
@@ -1336,41 +1393,62 @@ impl App {
                                                 &mut song_pos,
                                                 self.render.renderer.beatmap.spectrogram_range(),
                                             )
-                                                .length(250.)
-                                                .bg_color(Color32::from_gray(0x30))
-                                                .view_color(Color32::from_gray(0x50))
-                                                .line_color(Color32::from_gray(0x70)),
+                                            .length(250.)
+                                            .bg_color(Color32::from_gray(0x30))
+                                            .view_color(Color32::from_gray(0x50))
+                                            .line_color(Color32::from_gray(0x70)),
                                         );
                                         if overview_resp.changed() {
                                             let seek_secs = len * song_pos;
-                                            let beat = controller.runtime_data.seconds_to_beat(seek_secs);
+                                            let beat =
+                                                controller.runtime_data.seconds_to_beat(seek_secs);
                                             let _ = audio.seek(seek_secs);
                                             self.render.renderer.beatmap.seek(beat);
                                         }
 
                                         paint_text_centered(ui, center, time);
 
-                                        let beat_rect = Rect::from_center_size(beat_pos, egui::vec2(250., 18.));
-                                        let beat_rect_inner = Rect::from_center_size(beat_pos + egui::vec2(0., 1.), egui::vec2(225., 20.));
-                                        ui.painter_at(beat_rect_inner)
-                                            .rect_filled(beat_rect_inner, 2., Color32::from_gray(0x30));
+                                        let beat_rect =
+                                            Rect::from_center_size(beat_pos, egui::vec2(250., 18.));
+                                        let beat_rect_inner = Rect::from_center_size(
+                                            beat_pos + egui::vec2(0., 1.),
+                                            egui::vec2(225., 20.),
+                                        );
+                                        ui.painter_at(beat_rect_inner).rect_filled(
+                                            beat_rect_inner,
+                                            2.,
+                                            Color32::from_gray(0x30),
+                                        );
 
                                         paint_text_centered(ui, beat_pos, beat);
 
-                                        let beat_resp = ui.interact(beat_rect, Id::unique("beatmap-beat-rect"), Sense::hover());
+                                        let beat_resp = ui.interact(
+                                            beat_rect,
+                                            Id::unique("beatmap-beat-rect"),
+                                            Sense::hover(),
+                                        );
                                         KeybindHintList::new(
-                                            vec![HintItem::text(self.data.locale.get("beat-label").to_string())],
-                                            beat_rect, &beat_resp
+                                            vec![HintItem::text(
+                                                self.data.locale.get("beat-label").to_string(),
+                                            )],
+                                            beat_rect,
+                                            &beat_resp,
                                         )
-                                            .placement(ExtensionCorner::Exterior(Corner::BottomRight, ExtensionAxis::Vertical))
-                                            .gap(-10.)
-                                            .scale(0.8)
-                                            .background(Color32::from_gray(0x20))
-                                            .invert_visibility(true)
-                                            .show(ui, &self.data.keymaps);
+                                        .placement(ExtensionCorner::Exterior(
+                                            Corner::BottomRight,
+                                            ExtensionAxis::Vertical,
+                                        ))
+                                        .gap(-10.)
+                                        .scale(0.8)
+                                        .background(Color32::from_gray(0x20))
+                                        .invert_visibility(true)
+                                        .show(ui, &self.data.keymaps);
 
                                         let speed_pos = center + egui::vec2(-275., 0.);
-                                        let speed_rect = Rect::from_center_size(speed_pos, egui::vec2(250., 18.));
+                                        let speed_rect = Rect::from_center_size(
+                                            speed_pos,
+                                            egui::vec2(250., 18.),
+                                        );
                                         let spd = (self.state.playback_speed * 100.) as u32;
                                         let mut speed = spd;
                                         let speed_resp = ui.put(
@@ -1382,59 +1460,88 @@ impl App {
                                                 .fill_color(Color32::from_gray(0x50))
                                                 .font(FontId::monospace(15.))
                                                 .decimals(0)
-                                                .suffix("%")
+                                                .suffix("%"),
                                         );
                                         if speed != spd {
                                             let spd = speed as f32 / 100.;
                                             self.state.playback_speed = spd;
-                                            if let Some(audio) = map.audio.as_ref()
-                                            {
+                                            if let Some(audio) = map.audio.as_ref() {
                                                 audio.set_speed(spd);
                                             }
                                         }
                                         KeybindHintList::new(
-                                            vec![HintItem::text(self.data.locale.get("playback-speed").to_string())],
-                                            speed_rect, &speed_resp
+                                            vec![HintItem::text(
+                                                self.data.locale.get("playback-speed").to_string(),
+                                            )],
+                                            speed_rect,
+                                            &speed_resp,
                                         )
-                                            .placement(ExtensionCorner::Exterior(if speed >= 100 { Corner::BottomLeft } else { Corner::BottomRight }, ExtensionAxis::Vertical))
-                                            .gap(-10.)
-                                            .scale(0.8)
-                                            .background(Color32::from_gray(0x20))
-                                            .invert_visibility(true)
-                                            .show(ui, &self.data.keymaps);
-
+                                        .placement(ExtensionCorner::Exterior(
+                                            if speed >= 100 {
+                                                Corner::BottomLeft
+                                            } else {
+                                                Corner::BottomRight
+                                            },
+                                            ExtensionAxis::Vertical,
+                                        ))
+                                        .gap(-10.)
+                                        .scale(0.8)
+                                        .background(Color32::from_gray(0x20))
+                                        .invert_visibility(true)
+                                        .show(ui, &self.data.keymaps);
 
                                         let spacing_pos = center + egui::vec2(-540., 0.);
-                                        let spacing_rect = Rect::from_center_size(spacing_pos, egui::vec2(250., 18.));
-                                        let def = self
-                                            .data
-                                            .locale
-                                            .get_with_args("default-value", &[("value".into(), 8.into())].into());
-                                        let spacing_resp = ui.put(
-                                            spacing_rect,
-                                            BarSlider::new(&mut self.render.renderer.beatmap.beat_spacing, 1f32..=20f32)
+                                        let spacing_rect = Rect::from_center_size(
+                                            spacing_pos,
+                                            egui::vec2(250., 18.),
+                                        );
+                                        let def = self.data.locale.get_with_args(
+                                            "default-value",
+                                            &[("value".into(), 8.into())].into(),
+                                        );
+                                        let spacing_resp = ui
+                                            .put(
+                                                spacing_rect,
+                                                BarSlider::new(
+                                                    &mut self.render.renderer.beatmap.beat_spacing,
+                                                    1f32..=20f32,
+                                                )
                                                 .step_by(0.25)
                                                 .length(225.)
                                                 .show_value(true)
                                                 .bg_color(Color32::from_gray(0x30))
                                                 .fill_color(Color32::from_gray(0x50))
                                                 .font(FontId::monospace(15.))
-                                                .decimals(2)
-                                        ).on_hover_text(def);
+                                                .decimals(2),
+                                            )
+                                            .on_hover_text(def);
 
                                         KeybindHintList::new(
-                                            vec![HintItem::text(self.data.locale.get("grid-spacing").to_string())],
-                                            spacing_rect, &spacing_resp
+                                            vec![HintItem::text(
+                                                self.data.locale.get("grid-spacing").to_string(),
+                                            )],
+                                            spacing_rect,
+                                            &spacing_resp,
                                         )
-                                            .placement(ExtensionCorner::Exterior(if self.render.renderer.beatmap.beat_spacing >= 10.5 { Corner::BottomLeft } else { Corner::BottomRight }, ExtensionAxis::Vertical))
-                                            .gap(-10.)
-                                            .scale(0.8)
-                                            .background(Color32::from_gray(0x20))
-                                            .invert_visibility(true)
-                                            .show(ui, &self.data.keymaps);
+                                        .placement(ExtensionCorner::Exterior(
+                                            if self.render.renderer.beatmap.beat_spacing >= 10.5 {
+                                                Corner::BottomLeft
+                                            } else {
+                                                Corner::BottomRight
+                                            },
+                                            ExtensionAxis::Vertical,
+                                        ))
+                                        .gap(-10.)
+                                        .scale(0.8)
+                                        .background(Color32::from_gray(0x20))
+                                        .invert_visibility(true)
+                                        .show(ui, &self.data.keymaps);
 
                                         let volume_pos = center + egui::vec2(540., 0.);
-                                        let volume_rect = Rect::from_center_size(volume_pos, egui::vec2(250., 18.));
+                                        let volume_rect = Rect::from_center_size(
+                                            volume_pos,
+                                            egui::vec2(250., 18.),
+                                        );
                                         let vol = (self.data.audio_volume * 100.) as u32;
                                         let mut volume = vol;
                                         let vol_resp = ui.put(
@@ -1446,29 +1553,37 @@ impl App {
                                                 .fill_color(Color32::from_gray(0x50))
                                                 .font(FontId::monospace(15.))
                                                 .decimals(0)
-                                                .suffix("%")
+                                                .suffix("%"),
                                         );
                                         if volume != vol {
                                             let vol = volume as f32 / 100.;
                                             self.data.audio_volume = vol;
-                                            if let Some(audio) = map.audio.as_ref()
-                                            {
+                                            if let Some(audio) = map.audio.as_ref() {
                                                 audio.set_volume(vol);
                                             }
                                         }
                                         KeybindHintList::new(
-                                            vec![HintItem::text(self.data.locale.get("audio-volume").to_string())],
-                                            volume_rect, &vol_resp
+                                            vec![HintItem::text(
+                                                self.data.locale.get("audio-volume").to_string(),
+                                            )],
+                                            volume_rect,
+                                            &vol_resp,
                                         )
-                                            .placement(ExtensionCorner::Exterior(if volume >= 50 { Corner::BottomLeft } else { Corner::BottomRight }, ExtensionAxis::Vertical))
-                                            .gap(-10.)
-                                            .scale(0.8)
-                                            .background(Color32::from_gray(0x20))
-                                            .invert_visibility(true)
-                                            .show(ui, &self.data.keymaps);
-
+                                        .placement(ExtensionCorner::Exterior(
+                                            if volume >= 50 {
+                                                Corner::BottomLeft
+                                            } else {
+                                                Corner::BottomRight
+                                            },
+                                            ExtensionAxis::Vertical,
+                                        ))
+                                        .gap(-10.)
+                                        .scale(0.8)
+                                        .background(Color32::from_gray(0x20))
+                                        .invert_visibility(true)
+                                        .show(ui, &self.data.keymaps);
                                     }
-                                }
+                                },
                             );
 
                             let mut rect = ui.available_rect_before_wrap();
@@ -1483,9 +1598,11 @@ impl App {
                                         if let Some(audio) = map.audio.as_ref()
                                             && let Some(length_secs) = audio.length_seconds()
                                         {
-                                            let length_beats =
-                                                controller.runtime_data.seconds_to_beat(length_secs);
-                                            let cursor = self.render.renderer.beatmap.beat() / length_beats;
+                                            let length_beats = controller
+                                                .runtime_data
+                                                .seconds_to_beat(length_secs);
+                                            let cursor =
+                                                self.render.renderer.beatmap.beat() / length_beats;
                                             self.render
                                                 .renderer
                                                 .beatmap
@@ -1495,12 +1612,16 @@ impl App {
                                         if let Some(audio) = map.audio.as_ref()
                                             && let Some(length) = audio.length_seconds()
                                         {
-                                            self.render
-                                                .renderer
-                                                .beatmap
-                                                .scroll(scroll.signum(), self.map_editor.scroll_step, self.map_editor.grid_snap, controller.runtime_data.seconds_to_beat(length) as f64);
+                                            self.render.renderer.beatmap.scroll(
+                                                scroll.signum(),
+                                                self.map_editor.scroll_step,
+                                                self.map_editor.grid_snap,
+                                                controller.runtime_data.seconds_to_beat(length)
+                                                    as f64,
+                                            );
                                             let beat = self.render.renderer.beatmap.beat();
-                                            let seconds = controller.runtime_data.beat_to_seconds(beat);
+                                            let seconds =
+                                                controller.runtime_data.beat_to_seconds(beat);
                                             let _ = audio.seek(seconds);
                                         }
                                     }
@@ -1561,21 +1682,19 @@ impl App {
                                     HintItem::fake(&["Alt", "Scroll"]),
                                     HintItem::text(" "),
                                 ],
-                                rect, &resp
+                                rect,
+                                &resp,
                             )
-                                .placement(ExtensionCorner::Interior(Corner::TopRight))
-                                .gap(10.)
-                                .scale(0.75)
-                                .background(Color32::from_rgba_premultiplied(0, 0, 0, 160))
-                                .show(ui, &self.data.keymaps);
+                            .placement(ExtensionCorner::Interior(Corner::TopRight))
+                            .gap(10.)
+                            .scale(0.75)
+                            .background(Color32::from_rgba_premultiplied(0, 0, 0, 160))
+                            .show(ui, &self.data.keymaps);
 
                             ui.add_space(5.);
-
                         }
-                    }
+                    },
                 }
-
-
             });
 
         egui::Panel::left("left_panel")
@@ -1589,7 +1708,7 @@ impl App {
                     Some(map) => match map.controller.as_ref() {
                         None => {
                             // No difficulty selected
-                        },
+                        }
                         Some(_) => {
                             // In editor
                             let mut current = self.map_editor.selected_placement_type;
@@ -1613,7 +1732,8 @@ impl App {
                                 [T_WIDTH, T_HEIGHT].into(),
                                 egui::Layout::top_down(egui::Align::Min),
                                 |ui| {
-                                    let origin = ui.max_rect().min + egui::vec2(TOOL_MARGIN, TOOL_MARGIN);
+                                    let origin =
+                                        ui.max_rect().min + egui::vec2(TOOL_MARGIN, TOOL_MARGIN);
 
                                     for (i, tool) in PlacementObjectType::iter_all().enumerate() {
                                         let col = i % TOOL_COLS;
@@ -1623,10 +1743,11 @@ impl App {
 
                                         let pos = origin
                                             + egui::vec2(
-                                            col as f32 * (TOOL_SIZE + TOOL_PADDING),
-                                            row as f32 * (TOOL_SIZE + TOOL_PADDING),
-                                        );
-                                        let rect = Rect::from_min_size(pos, egui::Vec2::splat(TOOL_SIZE));
+                                                col as f32 * (TOOL_SIZE + TOOL_PADDING),
+                                                row as f32 * (TOOL_SIZE + TOOL_PADDING),
+                                            );
+                                        let rect =
+                                            Rect::from_min_size(pos, egui::Vec2::splat(TOOL_SIZE));
 
                                         let response = ui
                                             .allocate_rect(rect, Sense::click())
@@ -1675,7 +1796,8 @@ impl App {
                             let w3 = (width - padding * 2.) / 3.;
 
                             let rd = RefDuper;
-                            let placement_data = unsafe { rd.detach_mut_ref(&mut self.map_editor.placement_data) };
+                            let placement_data =
+                                unsafe { rd.detach_mut_ref(&mut self.map_editor.placement_data) };
 
                             match current {
                                 PlacementObjectType::ColorNote => {
@@ -1684,8 +1806,11 @@ impl App {
                                     // -----------------
                                     // rotation selector
                                     note_color_selector(
-                                        self, ui,
-                                        width, w2, w3,
+                                        self,
+                                        ui,
+                                        width,
+                                        w2,
+                                        w3,
                                         placement_data.color_note.note_colors(),
                                         false,
                                     );
@@ -1693,35 +1818,53 @@ impl App {
                                     ui.add_space(10.);
                                     ui.separator();
 
-                                    let is_dot = self.map_editor.placement_data.color_note.cut_direction == CutDirection::Dot;
+                                    let is_dot =
+                                        self.map_editor.placement_data.color_note.cut_direction
+                                            == CutDirection::Dot;
 
-                                    let disabled_text = self.data.locale.get("tooltip-beatmap_editor-place-cut_offset-disabled").to_string();
+                                    let disabled_text = self
+                                        .data
+                                        .locale
+                                        .get("tooltip-beatmap_editor-place-cut_offset-disabled")
+                                        .to_string();
 
-                                    if ui.add_sized(
-                                        [width, width/2.],
-                                        CutDirectionSelector::new(
+                                    if ui
+                                        .add_sized(
+                                            [width, width / 2.],
+                                            CutDirectionSelector::new(
+                                                &mut placement_data.color_note.cut_direction,
+                                                &mut placement_data.color_note.use_cut_offset,
+                                                SelectorLayout::Horizontal,
+                                                &self.data.keymaps,
+                                            )
+                                            .on_disable_hover_text(disabled_text)
+                                            .cut_offset(&mut placement_data.color_note.cut_offset)
+                                            .image(
+                                                if is_dot {
+                                                    COLOR_NOTE_DOT_BRIGHT.clone()
+                                                } else {
+                                                    COLOR_NOTE_BRIGHT.clone()
+                                                },
+                                            ),
+                                        )
+                                        .hovered()
+                                    {
+                                        self.check_cut_dir_bind(
                                             &mut placement_data.color_note.cut_direction,
-                                            &mut placement_data.color_note.use_cut_offset,
-                                            SelectorLayout::Horizontal,
-                                            &self.data.keymaps,
-                                        ).on_disable_hover_text(
-                                            disabled_text
-                                        ).cut_offset(
-                                            &mut placement_data.color_note.cut_offset,
-                                        ).image(if is_dot { COLOR_NOTE_DOT_BRIGHT.clone() } else { COLOR_NOTE_BRIGHT.clone() })
-                                    ).hovered() {
-                                        self.check_cut_dir_bind(&mut placement_data.color_note.cut_direction);
+                                        );
                                     }
-                                },
+                                }
                                 PlacementObjectType::BombNote => {
                                     // color selector
                                     object_color_selector(
-                                        self, ui,
-                                        width, w3,
+                                        self,
+                                        ui,
+                                        width,
+                                        w3,
                                         placement_data.bomb.object_color(),
                                         false,
                                     );
-                                },
+                                }
                                 PlacementObjectType::Obstacle => {
                                     // color selector
                                     // --------------
@@ -1729,12 +1872,14 @@ impl App {
                                     // rotation
                                     // duration
                                     object_color_selector(
-                                        self, ui,
-                                        width, w3,
+                                        self,
+                                        ui,
+                                        width,
+                                        w3,
                                         placement_data.obstacle.object_color(),
                                         false,
                                     );
-                                },
+                                }
                                 PlacementObjectType::Chain => {
                                     // left/right selector
                                     // color selector
@@ -1742,12 +1887,15 @@ impl App {
                                     // slice count/squish selector
                                     // rotation selector
                                     note_color_selector(
-                                        self, ui,
-                                        width, w2, w3,
+                                        self,
+                                        ui,
+                                        width,
+                                        w2,
+                                        w3,
                                         placement_data.chain.note_colors(),
                                         false,
                                     );
-                                },
+                                }
                                 PlacementObjectType::Arc => {
                                     // left/right selector
                                     // color selector
@@ -1756,12 +1904,15 @@ impl App {
                                     // midpoint mode
                                     // tail rotation selector
                                     note_color_selector(
-                                        self, ui,
-                                        width, w2, w3,
+                                        self,
+                                        ui,
+                                        width,
+                                        w2,
+                                        w3,
                                         placement_data.arc.note_colors(),
                                         false,
                                     );
-                                },
+                                }
                                 PlacementObjectType::Text => {
                                     // color/gradient selector
                                     // -----------------------
@@ -1774,7 +1925,7 @@ impl App {
                                     // scale
                                     // rotation
                                     // duration
-                                },
+                                }
                             }
 
                             ui.add_space(ui.available_height() - 45.);
@@ -1792,24 +1943,26 @@ impl App {
                                         vars.insert("z".to_string(), target.z);
                                         ui.add_sized(
                                             [width, BUTTON_ROW_HEIGHT],
-                                            MathDragValue::new(&mut target.x, &mut vars).speed(0.01),
+                                            MathDragValue::new(&mut target.x, &mut vars)
+                                                .speed(0.01),
                                         );
                                         ui.add_sized(
                                             [width, BUTTON_ROW_HEIGHT],
-                                            MathDragValue::new(&mut target.y, &mut vars).speed(0.01),
+                                            MathDragValue::new(&mut target.y, &mut vars)
+                                                .speed(0.01),
                                         );
                                         ui.add_sized(
                                             [width, BUTTON_ROW_HEIGHT],
-                                            MathDragValue::new(&mut target.z, &mut vars).speed(0.01),
+                                            MathDragValue::new(&mut target.z, &mut vars)
+                                                .speed(0.01),
                                         );
                                     });
                                     ui.label(self.data.locale.get("camera-pivot"));
                                 });
                             });
                         }
-                    }
+                    },
                 }
-
             });
 
         egui::Panel::right("right_panel")
@@ -1854,11 +2007,7 @@ impl App {
             });
     }
 
-    pub fn draw_map_selection_screen(
-        &mut self,
-        self2: &mut Self,
-        ui: &mut egui::Ui,
-    ) {
+    pub fn draw_map_selection_screen(&mut self, self2: &mut Self, ui: &mut egui::Ui) {
         ui.allocate_ui_with_layout(
             [ui.available_width(), 250.].into(),
             egui::Layout::top_down(egui::Align::Center),
@@ -1868,20 +2017,30 @@ impl App {
                     [450., 200.].into(),
                     egui::Layout::left_to_right(egui::Align::Center),
                     |ui| {
-                        if ui.add_sized(
-                            [200., 200.],
-                            ImageCard::new(OPEN_MAP_ICON.clone(), [200., 200.]).show_border(false)
-                        ).on_hover_text(self.data.locale.get("open-beatmap-project")).clicked() {
+                        if ui
+                            .add_sized(
+                                [200., 200.],
+                                ImageCard::new(OPEN_MAP_ICON.clone(), [200., 200.])
+                                    .show_border(false),
+                            )
+                            .on_hover_text(self.data.locale.get("open-beatmap-project"))
+                            .clicked()
+                        {
                             self.await_beatmap_open();
                         }
                         ui.add_space(50.);
-                        if ui.add_sized(
-                            [200., 200.],
-                            ImageCard::new(CREATE_MAP_ICON.clone(), [200., 200.]).show_border(false)
-                        ).on_hover_text(self.data.locale.get("create-beatmap-project")).clicked() {
+                        if ui
+                            .add_sized(
+                                [200., 200.],
+                                ImageCard::new(CREATE_MAP_ICON.clone(), [200., 200.])
+                                    .show_border(false),
+                            )
+                            .on_hover_text(self.data.locale.get("create-beatmap-project"))
+                            .clicked()
+                        {
                             self.await_beatmap_create();
                         }
-                    }
+                    },
                 );
                 ui.add_space(25.);
             },
@@ -1919,14 +2078,19 @@ impl App {
                                 egui::Layout::top_down(egui::Align::Center),
                                 |ui| {
                                     let src = if let Some(img) = img {
-                                        format!(
-                                            "file://{}",
-                                            path.join(img).to_string_lossy()
-                                        ).into()
+                                        format!("file://{}", path.join(img).to_string_lossy())
+                                            .into()
                                     } else {
                                         MISSING_EDITOR_ICON.clone()
                                     };
-                                    if ui.add(ImageCard::new(src, [200., 200.]).show_border(false).hover_image(EDIT_ICON.clone())).clicked() {
+                                    if ui
+                                        .add(
+                                            ImageCard::new(src, [200., 200.])
+                                                .show_border(false)
+                                                .hover_image(EDIT_ICON.clone()),
+                                        )
+                                        .clicked()
+                                    {
                                         to_open = Some(path);
                                     }
                                     ui.label(egui::RichText::new(label).strong())
@@ -2044,8 +2208,6 @@ impl App {
                 },
             )),
         });
-
-
     }
 
     pub fn load_beatmap(
@@ -2091,7 +2253,8 @@ fn select_cover_image(app: &mut App, folder: PathBuf) {
                 let Some(relative) = relative_or_copy_into(path, &map.folder) else {
                     return RoutineAction::Remove;
                 };
-                app.history.add_history(HistoryEntry::BeatmapInfo(Box::new(map.info.clone())));
+                app.history
+                    .add_history(HistoryEntry::BeatmapInfo(Box::new(map.info.clone())));
                 map.info.cover_filename = Some(relative.to_string_lossy().to_string());
                 RoutineAction::Remove
             }
@@ -2234,7 +2397,8 @@ fn select_audio(app: &mut App, folder: PathBuf) {
                         map.audio = Some(audio);
                         app.render.renderer.beatmap.seek(0.);
 
-                        app.history.add_history(HistoryEntry::BeatmapInfo(Box::new(map.info.clone())));
+                        app.history
+                            .add_history(HistoryEntry::BeatmapInfo(Box::new(map.info.clone())));
                         map.info.audio.filename = Some(relative.to_string_lossy().to_string());
                     }
                     Err(e) => {
@@ -2305,23 +2469,28 @@ fn draw_map_info(app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
                                 let s = unsafe { UnsafeMutRef::new(&mut *app) };
                                 ui.painter().add(egui::PaintCallback {
                                     rect,
-                                    callback: std::sync::Arc::new(eframe::egui_glow::CallbackFn::new(
-                                        move |_info, painter| {
-                                            if let Some(map) = s.map_editor.map.as_ref()
-                                                && let Some(audio) = map.audio.as_ref()
-                                                && let Some(length) = audio.length_seconds()
-                                            {
-                                                let gl = painter.gl();
-                                                s.render.renderer.beatmap.render_spectrogram_ui(
-                                                    &mut s.ref_mut().render.renderer,
-                                                    gl,
-                                                    audio,
-                                                    -100., // hides the seek bar since it's drawn by the shader
-                                                    length,
-                                                );
-                                            }
-                                        },
-                                    )),
+                                    callback: std::sync::Arc::new(
+                                        eframe::egui_glow::CallbackFn::new(
+                                            move |_info, painter| {
+                                                if let Some(map) = s.map_editor.map.as_ref()
+                                                    && let Some(audio) = map.audio.as_ref()
+                                                    && let Some(length) = audio.length_seconds()
+                                                {
+                                                    let gl = painter.gl();
+                                                    s.render
+                                                        .renderer
+                                                        .beatmap
+                                                        .render_spectrogram_ui(
+                                                            &mut s.ref_mut().render.renderer,
+                                                            gl,
+                                                            audio,
+                                                            -100., // hides the seek bar since it's drawn by the shader
+                                                            length,
+                                                        );
+                                                }
+                                            },
+                                        ),
+                                    ),
                                 });
 
                                 if let Some(length) = audio.length_seconds() {
@@ -2331,8 +2500,11 @@ fn draw_map_info(app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
                                     if length > 0.0 && duration > 0.0 {
                                         // The spectrogram in this view is showing the full song, so
                                         // time maps linearly onto the rect's width.
-                                        let x0 = rect.left() + rect.width() * (start / length).clamp(0.0, 1.0);
-                                        let x1 = rect.left() + rect.width() * ((start + duration) / length).clamp(0.0, 1.0);
+                                        let x0 = rect.left()
+                                            + rect.width() * (start / length).clamp(0.0, 1.0);
+                                        let x1 = rect.left()
+                                            + rect.width()
+                                                * ((start + duration) / length).clamp(0.0, 1.0);
 
                                         let preview_rect = Rect::from_min_max(
                                             egui::pos2(x0, rect.top()),
@@ -2342,15 +2514,21 @@ fn draw_map_info(app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
                                         ui.painter().rect_stroke(
                                             preview_rect,
                                             0.,
-                                            egui::Stroke::new(2., Color32::from_rgb(0x30, 0x90, 0xFF)),
+                                            egui::Stroke::new(
+                                                2.,
+                                                Color32::from_rgb(0x30, 0x90, 0xFF),
+                                            ),
                                             egui::StrokeKind::Inside,
                                         );
                                     }
                                 }
 
                                 if resp.hovered() {
-                                    ui.painter()
-                                        .rect_filled(rect, 2., Color32::from_rgba_premultiplied(0, 0, 0, 160));
+                                    ui.painter().rect_filled(
+                                        rect,
+                                        2.,
+                                        Color32::from_rgba_premultiplied(0, 0, 0, 160),
+                                    );
                                     let text = app.data.locale.get("change-audio-file").to_string();
                                     paint_text_centered(ui, rect.center(), text);
                                 }
@@ -2361,14 +2539,15 @@ fn draw_map_info(app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
                             } else if ui
                                 .add_sized(
                                     [w, 75.],
-                                    egui::Button::new(app.data.locale.get("select-audio-file").to_string()),
+                                    egui::Button::new(
+                                        app.data.locale.get("select-audio-file").to_string(),
+                                    ),
                                 )
                                 .clicked()
                             {
                                 select_audio(app, map.folder.clone());
                             }
-
-                        }
+                        },
                     );
 
                     ui.add_space(10.);
@@ -2379,87 +2558,85 @@ fn draw_map_info(app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
                         |ui| {
                             ui.add_space(5.);
                             ui.allocate_ui_with_layout(
-                                [ui.available_width()/3., ui.available_height()].into(),
+                                [ui.available_width() / 3., ui.available_height()].into(),
                                 egui::Layout::top_down(Align::Min),
                                 |ui| {
-
                                     let title = app.data.locale.get("song-title-hint");
                                     ui.add_sized(
                                         [ui.available_width(), BUTTON_ROW_HEIGHT],
                                         TextEdit::singleline(&mut map.info.song.title)
-                                            .hint_text(title)
+                                            .hint_text(title),
                                     );
 
                                     let subtitle = app.data.locale.get("song-subtitle-hint");
                                     ui.add_sized(
                                         [ui.available_width(), BUTTON_ROW_HEIGHT],
                                         TextEdit::singleline(&mut map.info.song.subtitle)
-                                            .hint_text(subtitle)
+                                            .hint_text(subtitle),
                                     );
 
                                     let author = app.data.locale.get("song-author-hint");
                                     ui.add_sized(
                                         [ui.available_width(), BUTTON_ROW_HEIGHT],
                                         TextEdit::singleline(&mut map.info.song.author)
-                                            .hint_text(author)
+                                            .hint_text(author),
                                     );
-
-                                }
+                                },
                             );
                             ui.allocate_ui_with_layout(
-                                [ui.available_width()/2., ui.available_height()].into(),
+                                [ui.available_width() / 2., ui.available_height()].into(),
                                 egui::Layout::top_down(Align::Min),
                                 |ui| {
-
                                     ui.allocate_ui_with_layout(
                                         [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
                                         egui::Layout::left_to_right(Align::Min),
                                         |ui| {
-
                                             if let Some(dur) = map.info.audio.duration {
                                                 ui.add_sized(
                                                     ui.available_size(),
-                                                    Label::new(format!("Duration: {}", format_time(dur)))
-                                                        .halign(Align::Center)
+                                                    Label::new(format!(
+                                                        "Duration: {}",
+                                                        format_time(dur)
+                                                    ))
+                                                    .halign(Align::Center),
                                                 );
                                             } else {
                                                 if let Some(audio) = map.audio.as_ref() {
-                                                    map.info.audio.duration = audio.length_seconds();
+                                                    map.info.audio.duration =
+                                                        audio.length_seconds();
                                                 }
                                                 ui.add_sized(
                                                     ui.available_size(),
                                                     Label::new("Duration: --:--:--.---")
-                                                        .halign(Align::Center)
+                                                        .halign(Align::Center),
                                                 );
                                             }
-
-                                        }
+                                        },
                                     );
 
                                     ui.allocate_ui_with_layout(
                                         [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
                                         egui::Layout::left_to_right(Align::Min),
                                         |ui| {
-
                                             ui.add_sized(
-                                                [ui.available_width()/2., BUTTON_ROW_HEIGHT],
+                                                [ui.available_width() / 2., BUTTON_ROW_HEIGHT],
                                                 DragValue::new(&mut map.info.audio.bpm)
                                                     .speed(0.25)
                                                     .max_decimals(2)
-                                                    .suffix(" BPM")
-                                            ).on_hover_text("BPM");
+                                                    .suffix(" BPM"),
+                                            )
+                                            .on_hover_text("BPM");
                                             ui.add_sized(
                                                 [ui.available_width(), BUTTON_ROW_HEIGHT],
                                                 DragValue::new(&mut map.info.audio.lufs)
                                                     .speed(0.25)
                                                     .max_decimals(2)
-                                                    .suffix(" LUFS")
-                                            ).on_hover_text("LUFS (used in V4 only)");
-
-                                        }
+                                                    .suffix(" LUFS"),
+                                            )
+                                            .on_hover_text("LUFS (used in V4 only)");
+                                        },
                                     );
-
-                                }
+                                },
                             );
                             ui.allocate_ui_with_layout(
                                 [ui.available_width(), ui.available_height()].into(),
@@ -2471,10 +2648,9 @@ fn draw_map_info(app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
                                         |ui| {
                                             ui.add_sized(
                                                 ui.available_size(),
-                                                Label::new("Audio Preview")
-                                                    .halign(Align::Center)
+                                                Label::new("Audio Preview").halign(Align::Center),
                                             );
-                                        }
+                                        },
                                     );
 
                                     ui.allocate_ui_with_layout(
@@ -2485,43 +2661,56 @@ fn draw_map_info(app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
                                                 && let Some(duration) = audio.length_seconds()
                                             {
                                                 ui.add_sized(
-                                                    [ui.available_width()/2., BUTTON_ROW_HEIGHT],
-                                                    DragValue::new(&mut map.info.audio.preview_start)
-                                                        .speed(0.25)
-                                                        .max_decimals(2)
-                                                        .range(0f32..=duration)
-                                                        .format(ValueFormat::default().custom_formatter(|t, _| format_time_simple(t as f32)))
-                                                        .custom_parser(parse_time)
-                                                        .prefix("Start: ")
-                                                ).on_hover_text("Preview start time");
+                                                    [ui.available_width() / 2., BUTTON_ROW_HEIGHT],
+                                                    DragValue::new(
+                                                        &mut map.info.audio.preview_start,
+                                                    )
+                                                    .speed(0.25)
+                                                    .max_decimals(2)
+                                                    .range(0f32..=duration)
+                                                    .format(
+                                                        ValueFormat::default().custom_formatter(
+                                                            |t, _| format_time_simple(t as f32),
+                                                        ),
+                                                    )
+                                                    .custom_parser(parse_time)
+                                                    .prefix("Start: "),
+                                                )
+                                                .on_hover_text("Preview start time");
 
                                                 ui.add_sized(
                                                     [ui.available_width(), BUTTON_ROW_HEIGHT],
-                                                    DragValue::new(&mut map.info.audio.preview_duration)
-                                                        .speed(0.25)
-                                                        .max_decimals(2)
-                                                        .range(0f32..=duration)
-                                                        .format(ValueFormat::default().custom_formatter(|t, _| format_time_simple(t as f32)))
-                                                        .custom_parser(parse_time)
-                                                        .prefix("Length: ")
-                                                ).on_hover_text("Preview duration");
+                                                    DragValue::new(
+                                                        &mut map.info.audio.preview_duration,
+                                                    )
+                                                    .speed(0.25)
+                                                    .max_decimals(2)
+                                                    .range(0f32..=duration)
+                                                    .format(
+                                                        ValueFormat::default().custom_formatter(
+                                                            |t, _| format_time_simple(t as f32),
+                                                        ),
+                                                    )
+                                                    .custom_parser(parse_time)
+                                                    .prefix("Length: "),
+                                                )
+                                                .on_hover_text("Preview duration");
                                             } else {
                                                 ui.add_sized(
                                                     [ui.available_width(), BUTTON_ROW_HEIGHT],
-                                                    Label::new("Audio not loaded").halign(Align::Center)
+                                                    Label::new("Audio not loaded")
+                                                        .halign(Align::Center),
                                                 );
                                             }
-                                        }
+                                        },
                                     );
-                                }
+                                },
                             );
-
-                        }
+                        },
                     );
-
-                }
+                },
             );
-        }
+        },
     );
     ui.add_space(15.);
 }
@@ -2536,7 +2725,12 @@ fn draw_map_diffs(_app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
                 .max_width(ui.available_width() - 15.)
                 .show(ui, |ui| {
                     for characteristic in MapCharacteristic::iter_known() {
-                        if let Some((si, set)) = map.sets.iter_mut().enumerate().find(|(_, set)| set.set == characteristic) {
+                        if let Some((si, set)) = map
+                            .sets
+                            .iter_mut()
+                            .enumerate()
+                            .find(|(_, set)| set.set == characteristic)
+                        {
                             ui.allocate_ui_with_layout(
                                 [200., 250.].into(),
                                 egui::Layout::top_down(Align::Center),
@@ -2545,17 +2739,22 @@ fn draw_map_diffs(_app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
                                         ui.add_sized(
                                             [ui.available_width(), BUTTON_ROW_HEIGHT],
                                             TextEdit::singleline(&mut cd.characteristic_label)
-                                                .hint_text(set.set.display_name())
+                                                .hint_text(set.set.display_name()),
                                         );
                                     } else {
                                         ui.add_sized(
                                             [ui.available_width(), BUTTON_ROW_HEIGHT],
-                                            Label::new(set.set.display_name())
+                                            Label::new(set.set.display_name()),
                                         );
                                     }
                                     ui.separator();
                                     for difficulty in MapDifficulty::iter_known() {
-                                        if let Some((di, diff)) = set.diffs.iter_mut().enumerate().find(|(_, diff)| diff.difficulty == difficulty) {
+                                        if let Some((di, diff)) = set
+                                            .diffs
+                                            .iter_mut()
+                                            .enumerate()
+                                            .find(|(_, diff)| diff.difficulty == difficulty)
+                                        {
                                             let sel = if let Some((si0, di0)) = map.selected_diff {
                                                 si0 == si && di0 == di
                                             } else {
@@ -2564,7 +2763,10 @@ fn draw_map_diffs(_app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
                                             if ui
                                                 .add_sized(
                                                     [180., BUTTON_ROW_HEIGHT],
-                                                    egui::Button::new(diff.difficulty.display_name()).selected(sel),
+                                                    egui::Button::new(
+                                                        diff.difficulty.display_name(),
+                                                    )
+                                                    .selected(sel),
                                                 )
                                                 .clicked()
                                             {
@@ -2575,15 +2777,22 @@ fn draw_map_diffs(_app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
                                                 }
                                             }
                                         } else {
-                                            if ui.add_sized(
-                                                [180., BUTTON_ROW_HEIGHT],
-                                                egui::Button::new(
-                                                    RichText::new(format!("+ {}", difficulty.display_name()))
-                                                        .color(Color32::from_gray(50))
-                                                )
+                                            if ui
+                                                .add_sized(
+                                                    [180., BUTTON_ROW_HEIGHT],
+                                                    egui::Button::new(
+                                                        RichText::new(format!(
+                                                            "+ {}",
+                                                            difficulty.display_name()
+                                                        ))
+                                                        .color(Color32::from_gray(50)),
+                                                    )
                                                     .fill(Color32::from_gray(15)),
-                                            ).clicked() {
-                                                set.diffs.push(BeatmapProjectDiff::empty(difficulty));
+                                                )
+                                                .clicked()
+                                            {
+                                                set.diffs
+                                                    .push(BeatmapProjectDiff::empty(difficulty));
                                             }
                                         }
                                     }
@@ -2595,20 +2804,25 @@ fn draw_map_diffs(_app: &mut App, ui: &mut Ui, map: &mut BeatmapProject) {
                                 [200., 250.].into(),
                                 egui::Layout::top_down(Align::Center),
                                 |ui| {
-                                    if ui.add_sized(
-                                        [ui.available_width(), BUTTON_ROW_HEIGHT],
-                                        egui::Button::new(format!("+ {}", characteristic.display_name()))
-                                    ).clicked() {
+                                    if ui
+                                        .add_sized(
+                                            [ui.available_width(), BUTTON_ROW_HEIGHT],
+                                            egui::Button::new(format!(
+                                                "+ {}",
+                                                characteristic.display_name()
+                                            )),
+                                        )
+                                        .clicked()
+                                    {
                                         map.sets.push(BeatmapProjectSet::empty(characteristic))
                                     }
                                     ui.separator();
                                     ui.add_space(ui.available_height())
-                                }
+                                },
                             );
                         }
                     }
                 });
-
         },
     );
 }
@@ -2791,7 +3005,14 @@ struct HitCheckVisitor {
 impl<S> Visitor<S> for HitCheckVisitor {
     type Output = Option<Hit<ObjectId>>;
     fn visit<G: GameObject<S>>(self, obj: &G) -> Self::Output {
-        let Self { transform, orig, dir, t, id, beat_spacing } = self;
+        let Self {
+            transform,
+            orig,
+            dir,
+            t,
+            id,
+            beat_spacing,
+        } = self;
         check_collision(transform, obj.editor_hitbox(beat_spacing), orig, dir, t, id)
     }
 }
@@ -2923,10 +3144,21 @@ fn draw_map_gl(
     );
 
     let (wp, animation_mode) = match s.state.view_style {
-        ViewStyle::Edit => (Mat4::IDENTITY, AnimationMode::Linear { beat_spacing: beatmap.beat_spacing, beat_range: (beatmap.beats_before, beatmap.visible_beat_count) }),
-        ViewStyle::Beatcraft { .. } => (controller.runtime_data.get_player_track_matrix(now, &PlayerObjectTarget::Root)
-            .map(|m| m.inverse())
-            .unwrap_or_default(), AnimationMode::Complex),
+        ViewStyle::Edit => (
+            Mat4::IDENTITY,
+            AnimationMode::Linear {
+                beat_spacing: beatmap.beat_spacing,
+                beat_range: (beatmap.beats_before, beatmap.visible_beat_count),
+            },
+        ),
+        ViewStyle::Beatcraft { .. } => (
+            controller
+                .runtime_data
+                .get_player_track_matrix(now, &PlayerObjectTarget::Root)
+                .map(|m| m.inverse())
+                .unwrap_or_default(),
+            AnimationMode::Complex,
+        ),
     };
 
     struct ChainCache<'l> {
@@ -2949,9 +3181,9 @@ fn draw_map_gl(
         color,
         transform,
         id,
-        lifetime: _
-    } in controller2.iter_window(wp, now, animation_mode) {
-
+        lifetime: _,
+    } in controller2.iter_window(wp, now, animation_mode)
+    {
         if properties.object_type() != ObjectType::ChainLink && latest_chain.is_some() {
             latest_chain = None;
         }
@@ -2963,19 +3195,12 @@ fn draw_map_gl(
 
         let Some(inst) = with_object!(controller, t, inst_id, |obj| {
             match animation_mode {
-                AnimationMode::Linear { beat_spacing, .. } => obj.get_editor_instance(
-                    Vec4::ZERO,
-                    transform,
-                    color,
-                    properties,
-                    beat_spacing,
-                ),
-                AnimationMode::Complex => obj.get_instance(
-                    Vec4::ZERO,
-                    transform,
-                    color,
-                    properties,
-                )
+                AnimationMode::Linear { beat_spacing, .. } => {
+                    obj.get_editor_instance(Vec4::ZERO, transform, color, properties, beat_spacing)
+                }
+                AnimationMode::Complex => {
+                    obj.get_instance(Vec4::ZERO, transform, color, properties)
+                }
             }
         }) else {
             // sometimes reached by chain links after the head has despawned.
@@ -2985,7 +3210,18 @@ fn draw_map_gl(
         // checks mouse hover on everything except chain notes and their links.
         if mouse.is_some()
             && !matches!(t, ObjectType::ChainHead | ObjectType::ChainLink)
-            && let Some(Some(hit)) = controller.visit(t, id, HitCheckVisitor { transform, orig, dir, t, id, beat_spacing })
+            && let Some(Some(hit)) = controller.visit(
+                t,
+                id,
+                HitCheckVisitor {
+                    transform,
+                    orig,
+                    dir,
+                    t,
+                    id,
+                    beat_spacing,
+                },
+            )
         {
             hits.push((hit, Some((t, inst, None))));
         }
@@ -3017,18 +3253,15 @@ fn draw_map_gl(
                 } else {
                     false
                 }
-
             }
             ObjectProperties::ChainNoteHead { link_count, .. } => {
                 chain_cache.clear();
 
                 let hit = if mouse.is_some() {
-                    check_collision(
-                        transform,
-                        CHAIN_HEAD_HITBOX,
-                        orig, dir, t, id,
-                    )
-                } else { None };
+                    check_collision(transform, CHAIN_HEAD_HITBOX, orig, dir, t, id)
+                } else {
+                    None
+                };
                 latest_chain = Some(ChainCache {
                     id,
                     head_instance: inst,
@@ -3049,18 +3282,12 @@ fn draw_map_gl(
                 let cache = latest_chain.as_mut().unwrap();
                 cache.link_instances.push(inst);
                 let head_id = cache.id;
-                if cache.hit.is_none()
-                    && mouse.is_some()
-                {
-                    cache.hit = check_collision(
-                        transform,
-                        CHAIN_LINK_HITBOX,
-                        orig, dir, t, cache.id,
-                    );
+                if cache.hit.is_none() && mouse.is_some() {
+                    cache.hit =
+                        check_collision(transform, CHAIN_LINK_HITBOX, orig, dir, t, cache.id);
                 }
 
                 if cache.link_instances.len() as u8 == cache.link_count {
-
                     if let Some(hit) = cache.hit.take() {
                         let links: Vec<_> = std::mem::take(cache.link_instances);
                         hits.push((hit, Some((t, cache.head_instance, Some(links)))));
@@ -3084,7 +3311,9 @@ fn draw_map_gl(
                     let mut inst = inst;
                     inst.arc_fade_distance = 5000.;
                     inst
-                } else { inst };
+                } else {
+                    inst
+                };
                 arc_instances.push(inst.into());
                 if arc_sel_filter.contains(&id) {
                     arc_highlights.push(inst.into_data().with_highlight(HIGHLIGHT_COLOR));
@@ -3111,7 +3340,6 @@ fn draw_map_gl(
                 // skip; handled earlier manually
             }
         }
-
     }
 
     let m = &s.map_editor.mesh_set.note_mesh;
@@ -3364,7 +3592,11 @@ fn draw_map_gl(
                     }
                 }
             }
-            HitTargetType::Grid { row: _, column: _, index } => {
+            HitTargetType::Grid {
+                row: _,
+                column: _,
+                index,
+            } => {
                 // TODO: grid placement logic
                 s.ref_mut().render.renderer.beatmap.hovered_placement_cell = *index as u32;
             }
@@ -3386,13 +3618,18 @@ fn draw_map_gl(
                 (ObjectType::Obstacle, None) => (o, None, None),
                 (ObjectType::Arc, None) => (ar, None, None),
                 (t, n) => {
-                    unreachable!("Hit check encountered unexpected type-link combo: {:?}, {:?}", t, n)
+                    unreachable!(
+                        "Hit check encountered unexpected type-link combo: {:?}, {:?}",
+                        t, n
+                    )
                 }
             };
             const HIGHLIGHT_COLOR: Vec4 = Vec4::new(0.01, 0.8, 0.01, 1.0);
             calls.push(MeshDrawCall {
                 mesh: m,
-                instances: vec![Into::<InstanceData>::into(*closest).with_highlight(HIGHLIGHT_COLOR)],
+                instances: vec![
+                    Into::<InstanceData>::into(*closest).with_highlight(HIGHLIGHT_COLOR),
+                ],
                 wireframe: false,
                 cull: true,
                 bloomfog: false,

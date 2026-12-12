@@ -1,5 +1,5 @@
-use proc_macro2::{TokenTree, TokenStream, Delimiter};
-use quote::{quote, TokenStreamExt};
+use proc_macro2::{Delimiter, TokenStream, TokenTree};
+use quote::{TokenStreamExt, quote};
 use syn::parse::{Parse, ParseStream};
 use syn::{parse_macro_input, parse_quote};
 
@@ -14,7 +14,7 @@ impl Parse for When {
             let mut rest = *cursor;
             while let Some((tt, next)) = rest.token_tree() {
                 match tt {
-                    TokenTree::Literal(l) => out.append_all(quote!{ crate::keymap::ctx(#l) }),
+                    TokenTree::Literal(l) => out.append_all(quote! { crate::keymap::ctx(#l) }),
                     TokenTree::Ident(i) => {
                         if i == "always" {
                             out.append_all(quote! { crate::keymap::ALWAYS })
@@ -22,7 +22,7 @@ impl Parse for When {
                             let s = i.to_string();
                             out.append_all(quote! { crate::keymap::ctx(#s) })
                         }
-                    } ,
+                    }
                     TokenTree::Group(g) => {
                         let body = g.stream();
                         let w: When = parse_quote!(#body);
@@ -35,11 +35,11 @@ impl Parse for When {
                         };
                         out.append_all(w);
                     }
-                    _ => out.append(tt)
+                    _ => out.append(tt),
                 }
                 rest = next;
-            };
-            Ok((Self{ ts: out }, rest))
+            }
+            Ok((Self { ts: out }, rest))
         })
     }
 }

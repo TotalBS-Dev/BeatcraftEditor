@@ -1,11 +1,11 @@
 use crate::editor::{Selection, WorkingRenameKey};
 use crate::light_mesh::{self, ComputeNormal, ComputeVertex};
-use beatcraft_renderlib::mesh::{NormalId, UvId, VertexId, BloomfogStyle};
-use beatcraft_renderlib::shader_data::InstanceData;
 use crate::render::{GridType, LIGHT_COLORS, MeshDrawCall, PointDrawCall};
 use crate::ui_elements::*;
 use crate::widgets::TextInput;
-use crate::{editor, App, RefDuper, UnsafeMutRef, BUTTON_ROW_HEIGHT, D_ARROW, R_ARROW, SMALL_X};
+use crate::{App, BUTTON_ROW_HEIGHT, D_ARROW, R_ARROW, RefDuper, SMALL_X, UnsafeMutRef, editor};
+use beatcraft_renderlib::mesh::{BloomfogStyle, NormalId, UvId, VertexId};
+use beatcraft_renderlib::shader_data::InstanceData;
 use bs_mapping_data::easing::Easing;
 use eframe::glow;
 use egui::Ui;
@@ -36,7 +36,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     *verts = !*verts;
                 }
                 ui.label(self3.data.locale.get("indexed-vertices"));
-            }
+            },
         );
 
         if !*verts {
@@ -71,7 +71,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     *verts = !*verts;
                 }
                 ui.label(self3.data.locale.get("named-vertices"));
-            }
+            },
         );
 
         if !*verts {
@@ -87,7 +87,10 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 }
 
                 if ui
-                    .add_sized([w, BUTTON_ROW_HEIGHT], egui::TextEdit::singleline(&mut name))
+                    .add_sized(
+                        [w, BUTTON_ROW_HEIGHT],
+                        egui::TextEdit::singleline(&mut name),
+                    )
                     .changed()
                 {
                     let _ = self3.rename(editor::Rename::Vertex {
@@ -139,7 +142,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     *verts = !*verts;
                 }
                 ui.label(self3.data.locale.get("compute-vertices"));
-            }
+            },
         );
 
         if !*verts {
@@ -155,7 +158,10 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 }
 
                 if ui
-                    .add_sized([w, BUTTON_ROW_HEIGHT], egui::TextEdit::singleline(&mut name))
+                    .add_sized(
+                        [w, BUTTON_ROW_HEIGHT],
+                        egui::TextEdit::singleline(&mut name),
+                    )
                     .changed()
                 {
                     let _ = self3.rename(editor::Rename::Vertex {
@@ -192,34 +198,39 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     *uvs = !*uvs;
                 }
                 ui.label(self3.data.locale.get("indexed-uvs"));
-            }
+            },
         );
 
         if !*uvs {
             for (i, uv) in part.uvs.indexed.iter_mut().enumerate() {
-                if ui.allocate_ui_with_layout(
-                    [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
-                    egui::Layout::left_to_right(egui::Align::Min),
-                    |ui| {
-                        ui.label(format!("{i}"));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.add_space(spacing);
-                            if ui.button(SMALL_X).clicked() {
-                                self3.add_history(editor::HistoryEntry::MeshPart(
-                                    light_mesh::LightMeshPartSnapshot {
-                                        id: self3.get_current_mesh_id().unwrap().to_string(),
-                                        name: self3.get_current_part_name().unwrap().to_string(),
-                                        part: Box::new(part2.clone()),
-                                    },
-                                ));
-                                part2.delete_uvs([UvId::Index(i)]);
-                                self3.rebuild_meshes(gl);
-                                return true;
-                            }
-                            false
-                        })
-                        .inner
-                    })
+                if ui
+                    .allocate_ui_with_layout(
+                        [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
+                        egui::Layout::left_to_right(egui::Align::Min),
+                        |ui| {
+                            ui.label(format!("{i}"));
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                ui.add_space(spacing);
+                                if ui.button(SMALL_X).clicked() {
+                                    self3.add_history(editor::HistoryEntry::MeshPart(
+                                        light_mesh::LightMeshPartSnapshot {
+                                            id: self3.get_current_mesh_id().unwrap().to_string(),
+                                            name: self3
+                                                .get_current_part_name()
+                                                .unwrap()
+                                                .to_string(),
+                                            part: Box::new(part2.clone()),
+                                        },
+                                    ));
+                                    part2.delete_uvs([UvId::Index(i)]);
+                                    self3.rebuild_meshes(gl);
+                                    return true;
+                                }
+                                false
+                            })
+                            .inner
+                        },
+                    )
                     .inner
                 {
                     return;
@@ -265,7 +276,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     *uvs = !*uvs;
                 }
                 ui.label(self3.data.locale.get("named-uvs"));
-            }
+            },
         );
 
         if !*uvs {
@@ -280,41 +291,46 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     name = self3.state.ui.working_name.take().unwrap_or(name);
                 }
 
-                if ui.allocate_ui_with_layout(
-                    [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
-                    egui::Layout::left_to_right(egui::Align::Min),
-                    |ui| {
-                        if ui
-                            .add_sized([w - 32., BUTTON_ROW_HEIGHT], egui::TextEdit::singleline(&mut name))
-                            .changed()
-                        {
-                            let _ = self3.rename(editor::Rename::Uv {
-                                part: editor::PartId {
-                                    view_id: self3.get_current_mesh_id().unwrap().to_string(),
-                                    name: self3.get_current_part_name().unwrap().to_string(),
-                                },
-                                swap: editor::DataSwap {
-                                    from: UvId::Named(key.clone()),
-                                    to: UvId::Named(name.clone()),
-                                },
-                            });
-                            self3.state.ui.working_key = WorkingRenameKey::None;
-                            return true;
-                        }
-                        if ui.button(SMALL_X).clicked() {
-                            self3.add_history(editor::HistoryEntry::MeshPart(
-                                light_mesh::LightMeshPartSnapshot {
-                                    id: self3.get_current_mesh_id().unwrap().to_string(),
-                                    name: self3.get_current_part_name().unwrap().to_string(),
-                                    part: Box::new(part2.clone()),
-                                },
-                            ));
-                            part2.delete_uvs([UvId::Named(key.clone())]);
-                            self3.rebuild_meshes(gl);
-                            return true;
-                        }
-                        false
-                    })
+                if ui
+                    .allocate_ui_with_layout(
+                        [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
+                        egui::Layout::left_to_right(egui::Align::Min),
+                        |ui| {
+                            if ui
+                                .add_sized(
+                                    [w - 32., BUTTON_ROW_HEIGHT],
+                                    egui::TextEdit::singleline(&mut name),
+                                )
+                                .changed()
+                            {
+                                let _ = self3.rename(editor::Rename::Uv {
+                                    part: editor::PartId {
+                                        view_id: self3.get_current_mesh_id().unwrap().to_string(),
+                                        name: self3.get_current_part_name().unwrap().to_string(),
+                                    },
+                                    swap: editor::DataSwap {
+                                        from: UvId::Named(key.clone()),
+                                        to: UvId::Named(name.clone()),
+                                    },
+                                });
+                                self3.state.ui.working_key = WorkingRenameKey::None;
+                                return true;
+                            }
+                            if ui.button(SMALL_X).clicked() {
+                                self3.add_history(editor::HistoryEntry::MeshPart(
+                                    light_mesh::LightMeshPartSnapshot {
+                                        id: self3.get_current_mesh_id().unwrap().to_string(),
+                                        name: self3.get_current_part_name().unwrap().to_string(),
+                                        part: Box::new(part2.clone()),
+                                    },
+                                ));
+                                part2.delete_uvs([UvId::Named(key.clone())]);
+                                self3.rebuild_meshes(gl);
+                                return true;
+                            }
+                            false
+                        },
+                    )
                     .inner
                 {
                     return;
@@ -371,34 +387,39 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     *norms = !*norms;
                 }
                 ui.label(self3.data.locale.get("indexed-normals"));
-            }
+            },
         );
 
         if !*norms {
             for (i, norm) in part.normals.indexed.iter_mut().enumerate() {
-                if ui.allocate_ui_with_layout(
-                    [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
-                    egui::Layout::left_to_right(egui::Align::Min),
-                    |ui| {
-                        ui.label(format!("{i}"));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.add_space(spacing);
-                            if ui.button(SMALL_X).clicked() {
-                                self3.add_history(editor::HistoryEntry::MeshPart(
-                                    light_mesh::LightMeshPartSnapshot {
-                                        id: self3.get_current_mesh_id().unwrap().to_string(),
-                                        name: self3.get_current_part_name().unwrap().to_string(),
-                                        part: Box::new(part2.clone()),
-                                    },
-                                ));
-                                part2.delete_normals([NormalId::Index(i)]);
-                                self3.rebuild_meshes(gl);
-                                return true;
-                            }
-                            false
-                        })
-                        .inner
-                    })
+                if ui
+                    .allocate_ui_with_layout(
+                        [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
+                        egui::Layout::left_to_right(egui::Align::Min),
+                        |ui| {
+                            ui.label(format!("{i}"));
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                ui.add_space(spacing);
+                                if ui.button(SMALL_X).clicked() {
+                                    self3.add_history(editor::HistoryEntry::MeshPart(
+                                        light_mesh::LightMeshPartSnapshot {
+                                            id: self3.get_current_mesh_id().unwrap().to_string(),
+                                            name: self3
+                                                .get_current_part_name()
+                                                .unwrap()
+                                                .to_string(),
+                                            part: Box::new(part2.clone()),
+                                        },
+                                    ));
+                                    part2.delete_normals([NormalId::Index(i)]);
+                                    self3.rebuild_meshes(gl);
+                                    return true;
+                                }
+                                false
+                            })
+                            .inner
+                        },
+                    )
                     .inner
                 {
                     return;
@@ -447,7 +468,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     *norms = !*norms;
                 }
                 ui.label(self3.data.locale.get("named-normals"));
-            }
+            },
         );
 
         if !*norms {
@@ -462,40 +483,45 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     name = self3.state.ui.working_name.take().unwrap_or(name);
                 }
 
-                if ui.allocate_ui_with_layout(
-                    [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
-                    egui::Layout::left_to_right(egui::Align::Min),
-                    |ui| {
-                        if ui
-                            .add_sized([w - 32., BUTTON_ROW_HEIGHT], egui::TextEdit::singleline(&mut name))
-                            .changed()
-                        {
-                            let _ = self3.rename(editor::Rename::Normal {
-                                part: editor::PartId {
-                                    view_id: self3.get_current_mesh_id().unwrap().to_string(),
-                                    name: self3.get_current_part_name().unwrap().to_string(),
-                                },
-                                swap: editor::DataSwap {
-                                    from: NormalId::Named(key.clone()),
-                                    to: NormalId::Named(name.clone()),
-                                },
-                            });
-                            self3.state.ui.working_key = WorkingRenameKey::None;
-                            return true;
-                        }
-                        if ui.button(SMALL_X).clicked() {
-                            self3.add_history(editor::HistoryEntry::MeshPart(
-                                light_mesh::LightMeshPartSnapshot {
-                                    id: self3.get_current_mesh_id().unwrap().to_string(),
-                                    name: self3.get_current_part_name().unwrap().to_string(),
-                                    part: Box::new(part2.clone()),
-                                },
-                            ));
-                            part2.delete_normals([NormalId::Named(key.clone())]);
-                            self3.rebuild_meshes(gl);
-                        }
-                        false
-                    })
+                if ui
+                    .allocate_ui_with_layout(
+                        [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
+                        egui::Layout::left_to_right(egui::Align::Min),
+                        |ui| {
+                            if ui
+                                .add_sized(
+                                    [w - 32., BUTTON_ROW_HEIGHT],
+                                    egui::TextEdit::singleline(&mut name),
+                                )
+                                .changed()
+                            {
+                                let _ = self3.rename(editor::Rename::Normal {
+                                    part: editor::PartId {
+                                        view_id: self3.get_current_mesh_id().unwrap().to_string(),
+                                        name: self3.get_current_part_name().unwrap().to_string(),
+                                    },
+                                    swap: editor::DataSwap {
+                                        from: NormalId::Named(key.clone()),
+                                        to: NormalId::Named(name.clone()),
+                                    },
+                                });
+                                self3.state.ui.working_key = WorkingRenameKey::None;
+                                return true;
+                            }
+                            if ui.button(SMALL_X).clicked() {
+                                self3.add_history(editor::HistoryEntry::MeshPart(
+                                    light_mesh::LightMeshPartSnapshot {
+                                        id: self3.get_current_mesh_id().unwrap().to_string(),
+                                        name: self3.get_current_part_name().unwrap().to_string(),
+                                        part: Box::new(part2.clone()),
+                                    },
+                                ));
+                                part2.delete_normals([NormalId::Named(key.clone())]);
+                                self3.rebuild_meshes(gl);
+                            }
+                            false
+                        },
+                    )
                     .inner
                 {
                     return;
@@ -551,7 +577,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     *norms = !*norms;
                 }
                 ui.label(self3.data.locale.get("compute-normals"));
-            }
+            },
         );
 
         if !*norms {
@@ -566,40 +592,45 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     name = self3.state.ui.working_name.take().unwrap_or(name);
                 }
 
-                if ui.allocate_ui_with_layout(
-                    [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
-                    egui::Layout::left_to_right(egui::Align::Min),
-                    |ui| {
-                        if ui
-                            .add_sized([w - 32., BUTTON_ROW_HEIGHT], egui::TextEdit::singleline(&mut name))
-                            .changed()
-                        {
-                            let _ = self3.rename(editor::Rename::Normal {
-                                part: editor::PartId {
-                                    view_id: self3.get_current_mesh_id().unwrap().to_string(),
-                                    name: self3.get_current_part_name().unwrap().to_string(),
-                                },
-                                swap: editor::DataSwap {
-                                    from: NormalId::Named(key.clone()),
-                                    to: NormalId::Named(name.clone()),
-                                },
-                            });
-                            self3.state.ui.working_key = WorkingRenameKey::None;
-                            return true;
-                        }
-                        if ui.button(SMALL_X).clicked() {
-                            self3.add_history(editor::HistoryEntry::MeshPart(
-                                light_mesh::LightMeshPartSnapshot {
-                                    id: self3.get_current_mesh_id().unwrap().to_string(),
-                                    name: self3.get_current_part_name().unwrap().to_string(),
-                                    part: Box::new(part2.clone()),
-                                },
-                            ));
-                            part2.delete_normals([NormalId::Named(key.clone())]);
-                            self3.rebuild_meshes(gl);
-                        }
-                        false
-                    })
+                if ui
+                    .allocate_ui_with_layout(
+                        [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
+                        egui::Layout::left_to_right(egui::Align::Min),
+                        |ui| {
+                            if ui
+                                .add_sized(
+                                    [w - 32., BUTTON_ROW_HEIGHT],
+                                    egui::TextEdit::singleline(&mut name),
+                                )
+                                .changed()
+                            {
+                                let _ = self3.rename(editor::Rename::Normal {
+                                    part: editor::PartId {
+                                        view_id: self3.get_current_mesh_id().unwrap().to_string(),
+                                        name: self3.get_current_part_name().unwrap().to_string(),
+                                    },
+                                    swap: editor::DataSwap {
+                                        from: NormalId::Named(key.clone()),
+                                        to: NormalId::Named(name.clone()),
+                                    },
+                                });
+                                self3.state.ui.working_key = WorkingRenameKey::None;
+                                return true;
+                            }
+                            if ui.button(SMALL_X).clicked() {
+                                self3.add_history(editor::HistoryEntry::MeshPart(
+                                    light_mesh::LightMeshPartSnapshot {
+                                        id: self3.get_current_mesh_id().unwrap().to_string(),
+                                        name: self3.get_current_part_name().unwrap().to_string(),
+                                        part: Box::new(part2.clone()),
+                                    },
+                                ));
+                                part2.delete_normals([NormalId::Named(key.clone())]);
+                                self3.rebuild_meshes(gl);
+                            }
+                            false
+                        },
+                    )
                     .inner
                 {
                     return;
@@ -645,7 +676,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                 self3.rebuild_meshes(gl);
                             }
                         }
-                    }
+                    },
                 );
             }
         }

@@ -1,12 +1,11 @@
-use std::collections::HashMap;
-use std::sync::Arc;
-use glam::{Quat, Vec2, Vec3};
-use serde::{Deserialize, Serialize};
-use beatcraft_audiolib::{Audio, NativeOpenAL};
 use crate::DB_DATA;
-use beatmap_core::beatmap::{BeatmapController, BombNote, ChainNote, ChainNoteLinkData, ColorNote, CutDirectionExt, NoteColor, ObjectColor, Obstacle, Precomputed, RawNoteColor};
-use beatmap_core::{PlayerTrackParentPoint, RuntimeData, TimeUnit, TrackParentPoint};
+use crate::beatmap::BeatmapProjectDiff;
+use beatcraft_audiolib::{Audio, NativeOpenAL};
 use beatmap_core::beatmap::timeline::Timeline;
+use beatmap_core::beatmap::{
+    BeatmapController, BombNote, ChainNote, ChainNoteLinkData, ColorNote, CutDirectionExt,
+    NoteColor, ObjectColor, Obstacle, Precomputed, RawNoteColor,
+};
 use beatmap_core::paths::{Path, Timed, UninitializedPath};
 use beatmap_core::tracks_rs::animation::events::{EventData, EventType};
 use beatmap_core::tracks_rs::animation::track::{PathPropertyHandle, ValuePropertyHandle};
@@ -14,18 +13,31 @@ use beatmap_core::tracks_rs::animation::tracks_holder::TrackKey;
 use beatmap_core::tracks_rs::base_value::WrapBaseValueType;
 use beatmap_core::tracks_rs::point_definition::base_point_definition::BasePointDefinition;
 use beatmap_core::tracks_rs::time_types::{BpmTime, SongTime};
+use beatmap_core::{PlayerTrackParentPoint, RuntimeData, TimeUnit, TrackParentPoint};
+use bs_mapping_data::animation::{Animation, CustomEvent, PointDefinitionKeyframes};
+use bs_mapping_data::animation_v2::{
+    AnimateTrackDataV2, AssignPathAnimationDataV2, AssignPlayerToTrackDataV2,
+    AssignTrackParentDataV2, CustomEventDataV2, CustomEventV2,
+};
+use bs_mapping_data::animation_v3::{
+    AnimateTrackDataV3, AssignPathAnimationDataV3, AssignPlayerToTrackDataV3,
+    AssignTrackParentDataV3, CustomEventDataV3, CustomEventV3,
+};
 use bs_mapping_data::v2::{self, ObstacleV2Type, V2Note};
 use bs_mapping_data::{BeatmapFile, CutDirection, SampleBasedBpmRegions};
-use bs_mapping_data::animation::{Animation, PointDefinitionKeyframes, CustomEvent};
-use bs_mapping_data::animation_v2::{AnimateTrackDataV2, AssignPathAnimationDataV2, AssignPlayerToTrackDataV2, AssignTrackParentDataV2, CustomEventDataV2, CustomEventV2};
-use bs_mapping_data::animation_v3::{AnimateTrackDataV3, AssignPathAnimationDataV3, AssignPlayerToTrackDataV3, AssignTrackParentDataV3, CustomEventDataV3, CustomEventV3};
-use object_data::{ArcData, BombData, ChainData, NoteData, ObjectSource, ObstacleData, ObstacleTextData, Template, TemplatePlacement};
+use glam::{Quat, Vec2, Vec3};
+use object_data::{
+    ArcData, BombData, ChainData, NoteData, ObjectSource, ObstacleData, ObstacleTextData, Template,
+    TemplatePlacement,
+};
 use resolver::{ResolveError, Value};
-use crate::beatmap::{BeatmapProjectDiff};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::sync::Arc;
 
-pub mod values;
-pub mod resolver;
 pub mod object_data;
+pub mod resolver;
+pub mod values;
 
 #[derive(Serialize, Deserialize)]
 pub enum DataElement {
@@ -79,7 +91,6 @@ pub enum EventLoadError {
 }
 
 impl EditingData {
-
     #[inline]
     pub fn from_beatmap(
         file: &BeatmapFile,
@@ -89,7 +100,14 @@ impl EditingData {
         sample_count: usize,
         audio: &Arc<Audio<NativeOpenAL>>,
     ) -> Self {
-        Self::from_beatmap_with_rate(file, diff, bpm, bpm_regions, sample_count, audio.sample_rate)
+        Self::from_beatmap_with_rate(
+            file,
+            diff,
+            bpm,
+            bpm_regions,
+            sample_count,
+            audio.sample_rate,
+        )
     }
 
     pub fn from_beatmap_with_rate(
@@ -109,29 +127,23 @@ impl EditingData {
             sample_rate,
         );
 
-        let mut elements = Vec::with_capacity(
-            match file {
-                BeatmapFile::V2(v2) => {
-                    v2.notes.len()
-                        + v2.obstacles.len()
-                        + v2.arcs.len()
-                },
-                BeatmapFile::V3(v3) => {
-                    v3.color_notes.len()
-                        + v3.bomb_notes.len()
-                        + v3.obstacles.len()
-                        + v3.chains.len()
-                        + v3.arcs.len()
-                },
-                BeatmapFile::V4(v4) => {
-                    v4.color_notes.len()
-                        + v4.bomb_notes.len()
-                        + v4.obstacles.len()
-                        + v4.chains.len()
-                        + v4.arcs.len()
-                }
+        let mut elements = Vec::with_capacity(match file {
+            BeatmapFile::V2(v2) => v2.notes.len() + v2.obstacles.len() + v2.arcs.len(),
+            BeatmapFile::V3(v3) => {
+                v3.color_notes.len()
+                    + v3.bomb_notes.len()
+                    + v3.obstacles.len()
+                    + v3.chains.len()
+                    + v3.arcs.len()
             }
-        );
+            BeatmapFile::V4(v4) => {
+                v4.color_notes.len()
+                    + v4.bomb_notes.len()
+                    + v4.obstacles.len()
+                    + v4.chains.len()
+                    + v4.arcs.len()
+            }
+        });
         let mut point_definitions = None;
         let mut custom_events = None;
 
@@ -141,15 +153,18 @@ impl EditingData {
                     if let Some(points) = custom.point_definitions.as_ref() {
                         let mut defs = ahash::HashMap::default();
                         for point_def in points.iter() {
-                            defs.insert(
-                                point_def.name.clone(),
-                                point_def.points.clone(),
-                            );
+                            defs.insert(point_def.name.clone(), point_def.points.clone());
                         }
                         point_definitions = Some(defs);
                     }
                     if !custom.custom_events.is_empty() {
-                        custom_events = Some(custom.custom_events.iter().map(|x| x.clone().into()).collect());
+                        custom_events = Some(
+                            custom
+                                .custom_events
+                                .iter()
+                                .map(|x| x.clone().into())
+                                .collect(),
+                        );
                     }
                 }
                 let mut rotations = Vec::new();
@@ -184,7 +199,7 @@ impl EditingData {
                                 note_type,
                                 angle_offset_deg: 0f32.into(),
                                 fake: false.into(),
-                                custom_data: (&note.custom_data).into()
+                                custom_data: (&note.custom_data).into(),
                             }));
                         }
                         V2Note::Bomb(bomb) => {
@@ -205,7 +220,7 @@ impl EditingData {
                                 y: bomb.line_layer.into(),
                                 lane_rotation_deg: rotation_lane_deg.into(),
                                 fake: false.into(),
-                                custom_data: (&bomb.custom_data).into()
+                                custom_data: (&bomb.custom_data).into(),
                             }));
                         }
                     }
@@ -255,8 +270,7 @@ impl EditingData {
                         if rot.beat > mb {
                             break;
                         }
-                        if (rot.beat < beat)
-                            || (rot.beat == beat && rot.execution_time.is_early())
+                        if (rot.beat < beat) || (rot.beat == beat && rot.execution_time.is_early())
                         {
                             lane_rotation_deg += rot.rotation_angle.get_degrees();
                         }
@@ -294,15 +308,18 @@ impl EditingData {
                     if let Some(defs) = custom.point_definitions.as_ref() {
                         let mut out = ahash::HashMap::default();
                         for (k, v) in defs {
-                            out.insert(
-                                k.clone(),
-                                v.clone(),
-                            );
+                            out.insert(k.clone(), v.clone());
                         }
                         point_definitions = Some(out);
                     }
                     if !custom.custom_events.is_empty() {
-                        custom_events = Some(custom.custom_events.iter().map(|x| x.clone().into()).collect());
+                        custom_events = Some(
+                            custom
+                                .custom_events
+                                .iter()
+                                .map(|x| x.clone().into())
+                                .collect(),
+                        );
                     }
                     fake_notes = custom.fake_color_notes.as_slice();
                     fake_bombs = custom.fake_bomb_notes.as_slice();
@@ -315,7 +332,8 @@ impl EditingData {
                 }
                 rotations.sort_by(|a, b| a.beat.partial_cmp(&b.beat).unwrap());
                 let mut chain_masks = Vec::with_capacity(v3.chains.len());
-                for (chain, fake) in v3.chains
+                for (chain, fake) in v3
+                    .chains
                     .iter()
                     .map(|c| (c, false))
                     .chain(fake_chains.iter().map(|c| (c, true)))
@@ -330,8 +348,7 @@ impl EditingData {
                         if rot.beat > mb {
                             break;
                         }
-                        if (rot.beat < beat)
-                            || (rot.beat == beat && rot.execution_time.is_early())
+                        if (rot.beat < beat) || (rot.beat == beat && rot.execution_time.is_early())
                         {
                             lane_rotation_deg += rot.rotation;
                         }
@@ -367,18 +384,21 @@ impl EditingData {
                         custom_data: (&chain.custom_data).into(),
                     }));
                 }
-                for (note, fake) in v3.color_notes
+                for (note, fake) in v3
+                    .color_notes
                     .iter()
                     .map(|n| (n, false))
                     .chain(fake_notes.iter().map(|n| (n, true)))
                 {
-                    if !fake && chain_masks.iter().any(|(color, beat, x, y, c)| {
-                        *color == note.color
-                            && *beat == note.beat
-                            && *x == note.line_index
-                            && *y == note.line_layer
-                            && *c == note.cut_direction
-                    }) {
+                    if !fake
+                        && chain_masks.iter().any(|(color, beat, x, y, c)| {
+                            *color == note.color
+                                && *beat == note.beat
+                                && *x == note.line_index
+                                && *y == note.line_layer
+                                && *c == note.cut_direction
+                        })
+                    {
                         continue;
                     }
                     let note_type = note.color.into();
@@ -402,10 +422,11 @@ impl EditingData {
                         note_type,
                         angle_offset_deg: note.angle_offset.into(),
                         fake: fake.into(),
-                        custom_data: (&note.custom_data).into()
+                        custom_data: (&note.custom_data).into(),
                     }));
                 }
-                for (bomb, fake) in v3.bomb_notes
+                for (bomb, fake) in v3
+                    .bomb_notes
                     .iter()
                     .map(|b| (b, false))
                     .chain(fake_bombs.iter().map(|b| (b, true)))
@@ -430,7 +451,8 @@ impl EditingData {
                         custom_data: (&bomb.custom_data).into(),
                     }));
                 }
-                for (obst, fake) in v3.obstacles
+                for (obst, fake) in v3
+                    .obstacles
                     .iter()
                     .map(|o| (o, false))
                     .chain(fake_obstacles.iter().map(|o| (o, true)))
@@ -458,9 +480,7 @@ impl EditingData {
                         custom_data: (&obst.custom_data).into(),
                     }));
                 }
-                for arc in v3.arcs
-                    .iter()
-                {
+                for arc in v3.arcs.iter() {
                     let note_type = arc.color.into();
                     let beat = arc.head_beat;
                     let t_beat = arc.tail_beat;
@@ -471,8 +491,7 @@ impl EditingData {
                         if rot.beat > mb {
                             break;
                         }
-                        if (rot.beat < beat)
-                            || (rot.beat == beat && rot.execution_time.is_early())
+                        if (rot.beat < beat) || (rot.beat == beat && rot.execution_time.is_early())
                         {
                             lane_rotation_deg += rot.rotation;
                         }
@@ -603,11 +622,17 @@ impl EditingData {
                         tracing::warn!(target: DB_DATA, "arc references invalid arc data index: {}", arc.metadata_index);
                         continue;
                     };
-                    let Some(head_data) = v4.color_notes_data.get(arc.head_note_metadata_index as usize) else {
+                    let Some(head_data) = v4
+                        .color_notes_data
+                        .get(arc.head_note_metadata_index as usize)
+                    else {
                         tracing::warn!(target: DB_DATA, "arc references invalid note data index: {}", arc.head_note_metadata_index);
                         continue;
                     };
-                    let Some(tail_data) = v4.color_notes_data.get(arc.tail_note_metadata_index as usize) else {
+                    let Some(tail_data) = v4
+                        .color_notes_data
+                        .get(arc.tail_note_metadata_index as usize)
+                    else {
                         tracing::warn!(target: DB_DATA, "arc references invalid note data index: {}", arc.tail_note_metadata_index);
                         continue;
                     };
@@ -635,7 +660,6 @@ impl EditingData {
 
         // don't sort elements cuz it's lowkey pointless
         // since it can be sorted when exported or canonicalized
-
 
         Self {
             elements,
@@ -673,7 +697,6 @@ impl EditingData {
             values.insert(k.clone(), v.clone());
         }
 
-
         let point_defs;
         let point_definitions = match &self.point_definitions {
             Some(p) => p,
@@ -686,10 +709,12 @@ impl EditingData {
         for (i, element) in self.elements.iter().enumerate() {
             match element {
                 DataElement::Note(note_data) => {
-                    let mut color = note_data
-                        .note_type
-                        .resolve(&values, Default::default())?;
-                    if let Some(rgba) = note_data.custom_data.color.resolve(&values, Default::default())? {
+                    let mut color = note_data.note_type.resolve(&values, Default::default())?;
+                    if let Some(rgba) = note_data
+                        .custom_data
+                        .color
+                        .resolve(&values, Default::default())?
+                    {
                         color = match color {
                             NoteColor::Red | NoteColor::CustomRed(_) => NoteColor::CustomRed(rgba),
                             NoteColor::Blue | NoteColor::CustomBlue(_) => {
@@ -719,12 +744,18 @@ impl EditingData {
                         index,
                         fake: note_data.fake.resolve(&values, Default::default())?,
                         source: ObjectSource::Element { index: i },
-                        custom_data: note_data.custom_data.resolve(&values, &mut runtime_data, point_definitions)?,
+                        custom_data: note_data.custom_data.resolve(
+                            &values,
+                            &mut runtime_data,
+                            point_definitions,
+                        )?,
                     })
                 }
                 DataElement::Bomb(bomb_data) => {
-                    let color = if let Some(rgba) =
-                        bomb_data.custom_data.color.resolve(&values, Default::default())?
+                    let color = if let Some(rgba) = bomb_data
+                        .custom_data
+                        .color
+                        .resolve(&values, Default::default())?
                     {
                         ObjectColor::Custom(rgba)
                     } else {
@@ -744,42 +775,46 @@ impl EditingData {
                         dissolve: 0.,
                         index,
                         source: ObjectSource::Element { index: i },
-                        custom_data: bomb_data.custom_data.resolve(&values, &mut runtime_data, point_definitions)?,
+                        custom_data: bomb_data.custom_data.resolve(
+                            &values,
+                            &mut runtime_data,
+                            point_definitions,
+                        )?,
                     })
                 }
                 DataElement::Obstacle(obstacle_data) => {
                     let color = if let Some(rgba) = obstacle_data
-                        .custom_data.color
+                        .custom_data
+                        .color
                         .resolve(&values, Default::default())?
                     {
                         ObjectColor::Custom(rgba)
                     } else {
                         ObjectColor::default()
                     };
-                    let beat = obstacle_data
-                        .beat
-                        .resolve(&values, Default::default())?;
+                    let beat = obstacle_data.beat.resolve(&values, Default::default())?;
                     let njs = obstacle_data
-                        .custom_data.custom_njs
-                        .resolve(&values, Default::default())?.unwrap_or(runtime_data.njs);
+                        .custom_data
+                        .custom_njs
+                        .resolve(&values, Default::default())?
+                        .unwrap_or(runtime_data.njs);
                     let duration = obstacle_data
                         .duration
                         .resolve(&values, Default::default())?;
-                    let width = obstacle_data
-                        .width
-                        .resolve(&values, Default::default())?;
-                    let height = obstacle_data
-                        .height
-                        .resolve(&values, Default::default())?;
+                    let width = obstacle_data.width.resolve(&values, Default::default())?;
+                    let height = obstacle_data.height.resolve(&values, Default::default())?;
                     // let length = runtime_data.njs * (60. / runtime_data.bpm(TimeUnit::Beat(beat)));
                     let size = obstacle_data
-                        .custom_data.size
+                        .custom_data
+                        .size
                         .resolve(&values, Default::default())?;
                     let noodle_logic = size.z().is_some();
                     let size = Vec3::new(
                         size.x().unwrap_or(width),
                         size.y().unwrap_or(height),
-                        size.z().unwrap_or(duration) * njs * (60. / runtime_data.bpm(TimeUnit::Beat(beat as f64))),
+                        size.z().unwrap_or(duration)
+                            * njs
+                            * (60. / runtime_data.bpm(TimeUnit::Beat(beat as f64))),
                     );
                     let index = obstacles.len() as u32;
                     obstacles.push(Obstacle {
@@ -798,15 +833,19 @@ impl EditingData {
                         index,
                         noodle_logic,
                         source: ObjectSource::Element { index: i },
-                        custom_data: obstacle_data.custom_data.resolve(&values, &mut runtime_data, point_definitions)?,
+                        custom_data: obstacle_data.custom_data.resolve(
+                            &values,
+                            &mut runtime_data,
+                            point_definitions,
+                        )?,
                     })
                 }
                 DataElement::Chain(chain_data) => {
-                    let mut color = chain_data
-                        .note_type
-                        .resolve(&values, Default::default())?;
-                    if let Some(rgba) =
-                        chain_data.custom_data.color.resolve(&values, Default::default())?
+                    let mut color = chain_data.note_type.resolve(&values, Default::default())?;
+                    if let Some(rgba) = chain_data
+                        .custom_data
+                        .color
+                        .resolve(&values, Default::default())?
                     {
                         color = match color {
                             NoteColor::Red | NoteColor::CustomRed(_) => NoteColor::CustomRed(rgba),
@@ -818,9 +857,7 @@ impl EditingData {
                     let index = chain_notes.len() as u32;
                     let spawn_orientation = Self::random_quat(rng);
                     let mut links = Vec::new();
-                    let slice_count = chain_data
-                        .link_count
-                        .resolve(&values, Default::default())?;
+                    let slice_count = chain_data.link_count.resolve(&values, Default::default())?;
                     for i in 0..slice_count {
                         links.push(ChainNoteLinkData {
                             spawn_orientation: Self::random_quat(rng),
@@ -830,9 +867,7 @@ impl EditingData {
                     chain_notes.push(ChainNote {
                         spawn_orientation,
                         head_beat: chain_data.beat.resolve(&values, Default::default())?,
-                        tail_beat: chain_data
-                            .tail_beat
-                            .resolve(&values, Default::default())?,
+                        tail_beat: chain_data.tail_beat.resolve(&values, Default::default())?,
                         head_lane_rotation_deg: chain_data
                             .head_lane_rotation_deg
                             .resolve(&values, Default::default())?,
@@ -858,20 +893,30 @@ impl EditingData {
                         dissolve: 0.,
                         index,
                         source: ObjectSource::Element { index: i },
-                        custom_data: chain_data.custom_data.resolve(&values, &mut runtime_data, point_definitions)?,
+                        custom_data: chain_data.custom_data.resolve(
+                            &values,
+                            &mut runtime_data,
+                            point_definitions,
+                        )?,
                     })
                 }
                 DataElement::Arc(arc_data) => {
-                    let color = arc_data
-                        .note_type
-                        .resolve(&values, Default::default())?;
+                    let color = arc_data.note_type.resolve(&values, Default::default())?;
                     arcs.push(beatmap_core::beatmap::Arc {
                         head_beat: arc_data.beat.resolve(&values, Default::default())?,
                         tail_beat: arc_data.tail_beat.resolve(&values, Default::default())?,
-                        head_cut_direction: arc_data.cut_direction.resolve(&values, Default::default())?,
-                        tail_cut_direction: arc_data.tail_cut_direction.resolve(&values, Default::default())?,
-                        head_lane_rotation_deg: arc_data.head_lane_rotation_deg.resolve(&values, Default::default())?,
-                        tail_lane_rotation_deg: arc_data.tail_lane_rotation_deg.resolve(&values, Default::default())?,
+                        head_cut_direction: arc_data
+                            .cut_direction
+                            .resolve(&values, Default::default())?,
+                        tail_cut_direction: arc_data
+                            .tail_cut_direction
+                            .resolve(&values, Default::default())?,
+                        head_lane_rotation_deg: arc_data
+                            .head_lane_rotation_deg
+                            .resolve(&values, Default::default())?,
+                        tail_lane_rotation_deg: arc_data
+                            .tail_lane_rotation_deg
+                            .resolve(&values, Default::default())?,
                         color,
                         head_grid_pos: Vec2::new(
                             arc_data.x.resolve(&values, Default::default())?,
@@ -881,17 +926,22 @@ impl EditingData {
                             arc_data.tx.resolve(&values, Default::default())?,
                             arc_data.ty.resolve(&values, Default::default())?,
                         ),
-                        head_magnitude: arc_data.head_ctrl_magnitude.resolve(&values, Default::default())?,
-                        tail_magnitude: arc_data.tail_ctrl_magnitude.resolve(&values, Default::default())?,
-                        mid_anchor_mode: arc_data.mid_anchor_mode.resolve(&values, Default::default())?,
+                        head_magnitude: arc_data
+                            .head_ctrl_magnitude
+                            .resolve(&values, Default::default())?,
+                        tail_magnitude: arc_data
+                            .tail_ctrl_magnitude
+                            .resolve(&values, Default::default())?,
+                        mid_anchor_mode: arc_data
+                            .mid_anchor_mode
+                            .resolve(&values, Default::default())?,
                         source: ObjectSource::Element { index: i },
                     })
-                },
+                }
                 DataElement::Template(_template_placement) => todo!(),
                 DataElement::ObstacleText(_obstacle_text_data) => todo!(),
             }
         }
-
 
         color_notes.sort_by(|a, b| a.beat.total_cmp(&b.beat));
         bomb_notes.sort_by(|a, b| a.beat.total_cmp(&b.beat));
@@ -901,91 +951,98 @@ impl EditingData {
 
         Self::check_window_snaps(&mut color_notes);
 
-        let mut track_parents: ahash::HashMap<TrackKey, UninitializedPath<Timed<_>>> = ahash::HashMap::default();
+        let mut track_parents: ahash::HashMap<TrackKey, UninitializedPath<Timed<_>>> =
+            ahash::HashMap::default();
 
         if let Some(events) = self.custom_events.as_ref() {
             for event in events.iter() {
                 if let Some((beat, children, parent, wp_stays)) = match event {
-                    CustomEvent::V2(
-                        CustomEventV2 {
-                            beat,
-                            event: CustomEventDataV2::AssignTrackParent(
-                                AssignTrackParentDataV2 {
-                                    children_tracks,
-                                    parent_track,
-                                    world_position_stays
-                                }
-                            )
-                        }
-                    ) => Some((*beat, children_tracks.as_slice(), parent_track, *world_position_stays)),
-                    CustomEvent::V3(
-                        CustomEventV3 {
-                            beat,
-                            event: CustomEventDataV3::AssignTrackParent(
-                                AssignTrackParentDataV3 {
-                                    children_tracks,
-                                    parent_track,
-                                    world_position_stays
-                                }
-                            )
-                        }
-                    ) => Some((*beat, children_tracks.as_slice(), parent_track, *world_position_stays)),
+                    CustomEvent::V2(CustomEventV2 {
+                        beat,
+                        event:
+                            CustomEventDataV2::AssignTrackParent(AssignTrackParentDataV2 {
+                                children_tracks,
+                                parent_track,
+                                world_position_stays,
+                            }),
+                    }) => Some((
+                        *beat,
+                        children_tracks.as_slice(),
+                        parent_track,
+                        *world_position_stays,
+                    )),
+                    CustomEvent::V3(CustomEventV3 {
+                        beat,
+                        event:
+                            CustomEventDataV3::AssignTrackParent(AssignTrackParentDataV3 {
+                                children_tracks,
+                                parent_track,
+                                world_position_stays,
+                            }),
+                    }) => Some((
+                        *beat,
+                        children_tracks.as_slice(),
+                        parent_track,
+                        *world_position_stays,
+                    )),
                     _ => None,
-                }
-                {
+                } {
                     let beat = beat.unwrap_or_default();
                     let parent_key = runtime_data.tracks_holder.get_or_add_named(parent);
 
                     for child in children {
                         let child_key = runtime_data.tracks_holder.get_or_add_named(child);
-                        let path = track_parents.entry(child_key)
+                        let path = track_parents
+                            .entry(child_key)
                             .or_insert_with(|| UninitializedPath::new(f32::INFINITY));
-                        let _ = path.add(beat, TrackParentPoint { parent: Some(parent_key), wp_stays });
-
+                        let _ = path.add(
+                            beat,
+                            TrackParentPoint {
+                                parent: Some(parent_key),
+                                wp_stays,
+                            },
+                        );
                     }
-
-                }
-                else if let Some((beat, track, target)) = match event {
-                    CustomEvent::V2(
-                        CustomEventV2 {
-                            beat,
-                            event: CustomEventDataV2::AssignPlayerToTrack(
-                                AssignPlayerToTrackDataV2 {
-                                    track,
-                                    target,
-                                }
-                            )
-                        }
-                    ) => Some((*beat, track.as_str(), target)),
-                    CustomEvent::V3(
-                        CustomEventV3 {
-                            beat,
-                            event: CustomEventDataV3::AssignPlayerToTrack(
-                                AssignPlayerToTrackDataV3 {
-                                    track,
-                                    target,
-                                }
-                            )
-                        }
-                    ) => Some((*beat, track.as_str(), target)),
-                    _ => None
-                }
-                {
+                } else if let Some((beat, track, target)) = match event {
+                    CustomEvent::V2(CustomEventV2 {
+                        beat,
+                        event:
+                            CustomEventDataV2::AssignPlayerToTrack(AssignPlayerToTrackDataV2 {
+                                track,
+                                target,
+                            }),
+                    }) => Some((*beat, track.as_str(), target)),
+                    CustomEvent::V3(CustomEventV3 {
+                        beat,
+                        event:
+                            CustomEventDataV3::AssignPlayerToTrack(AssignPlayerToTrackDataV3 {
+                                track,
+                                target,
+                            }),
+                    }) => Some((*beat, track.as_str(), target)),
+                    _ => None,
+                } {
                     tracing::debug!(target: DB_DATA, object=?target, "adding player-to-track event");
                     let parent = runtime_data.tracks_holder.get_or_add_named(track);
-                    let path = runtime_data.player_tracks.entry(target.clone()).or_insert_with(|| Path::empty(f32::INFINITY));
-                    let _ = path.insert(beat.unwrap_or_default(), PlayerTrackParentPoint { parent: Some(parent) });
+                    let path = runtime_data
+                        .player_tracks
+                        .entry(target.clone())
+                        .or_insert_with(|| Path::empty(f32::INFINITY));
+                    let _ = path.insert(
+                        beat.unwrap_or_default(),
+                        PlayerTrackParentPoint {
+                            parent: Some(parent),
+                        },
+                    );
                 }
-
             }
             'events: for event in events.iter() {
                 match Self::try_build_tracks_event(event, &mut runtime_data, point_definitions) {
                     Ok(()) => continue 'events,
-                    Err(EventLoadError::IncorrectType) => {},
+                    Err(EventLoadError::IncorrectType) => {}
                     Err(EventLoadError::ResolveError(e)) => return Err(e.into()),
                     Err(_) => continue 'events,
                 }
-
             }
         }
 
@@ -1015,130 +1072,100 @@ impl EditingData {
         runtime_data: &mut RuntimeData,
         point_definitions: &ahash::HashMap<String, PointDefinitionKeyframes>,
     ) -> Result<(), EventLoadError> {
-        let (
-            beat,
-            tracks,
-            duration,
-            easing,
-            repeat,
-            points,
-            is_path,
-        ) = match event {
-            CustomEvent::V2(
-                CustomEventV2 {
-                    beat,
-                    event: CustomEventDataV2::AnimateTrack(
-                        AnimateTrackDataV2 {
-                            track,
-                            duration,
-                            easing,
-                            repeat,
-                            properties
-                        }
-                    )
-                }
-            ) => {
-                (
-                    *beat,
-                    track,
-                    *duration,
-                    *easing,
-                    Some(*repeat),
-                    Animation::from(properties.clone()),
-                    false,
-                )
-            }
-            CustomEvent::V2(
-                CustomEventV2 {
-                    beat,
-                    event: CustomEventDataV2::AssignPathAnimation(
-                        AssignPathAnimationDataV2 {
-                            track,
-                            duration,
-                            easing,
-                            properties
-                        }
-                    )
-                }
-            ) => {
-                (
-                    *beat,
-                    track,
-                    *duration,
-                    *easing,
-                    None,
-                    Animation::from(properties.clone()),
-                    true,
-                )
-            }
-            CustomEvent::V3(
-                CustomEventV3 {
-                    beat,
-                    event: CustomEventDataV3::AnimateTrack(
-                        AnimateTrackDataV3 {
-                            track,
-                            duration,
-                            easing,
-                            repeat,
-                            properties
-                        }
-                    )
-                }
-            ) => {
-                (
-                    *beat,
-                    track,
-                    *duration,
-                    *easing,
-                    Some(*repeat),
-                    Animation::from(properties.clone()),
-                    false,
-                )
-            }
-            CustomEvent::V3(
-                CustomEventV3 {
-                    beat,
-                    event: CustomEventDataV3::AssignPathAnimation(
-                        AssignPathAnimationDataV3 {
-                            track,
-                            duration,
-                            easing,
-                            properties
-                        }
-                    )
-                }
-            ) => {
-                (
-                    *beat,
-                    track,
-                    *duration,
-                    *easing,
-                    None,
-                    Animation::from(properties.clone()),
-                    true,
-                )
-            }
+        let (beat, tracks, duration, easing, repeat, points, is_path) = match event {
+            CustomEvent::V2(CustomEventV2 {
+                beat,
+                event:
+                    CustomEventDataV2::AnimateTrack(AnimateTrackDataV2 {
+                        track,
+                        duration,
+                        easing,
+                        repeat,
+                        properties,
+                    }),
+            }) => (
+                *beat,
+                track,
+                *duration,
+                *easing,
+                Some(*repeat),
+                Animation::from(properties.clone()),
+                false,
+            ),
+            CustomEvent::V2(CustomEventV2 {
+                beat,
+                event:
+                    CustomEventDataV2::AssignPathAnimation(AssignPathAnimationDataV2 {
+                        track,
+                        duration,
+                        easing,
+                        properties,
+                    }),
+            }) => (
+                *beat,
+                track,
+                *duration,
+                *easing,
+                None,
+                Animation::from(properties.clone()),
+                true,
+            ),
+            CustomEvent::V3(CustomEventV3 {
+                beat,
+                event:
+                    CustomEventDataV3::AnimateTrack(AnimateTrackDataV3 {
+                        track,
+                        duration,
+                        easing,
+                        repeat,
+                        properties,
+                    }),
+            }) => (
+                *beat,
+                track,
+                *duration,
+                *easing,
+                Some(*repeat),
+                Animation::from(properties.clone()),
+                false,
+            ),
+            CustomEvent::V3(CustomEventV3 {
+                beat,
+                event:
+                    CustomEventDataV3::AssignPathAnimation(AssignPathAnimationDataV3 {
+                        track,
+                        duration,
+                        easing,
+                        properties,
+                    }),
+            }) => (
+                *beat,
+                track,
+                *duration,
+                *easing,
+                None,
+                Animation::from(properties.clone()),
+                true,
+            ),
             _ => {
                 return Err(EventLoadError::IncorrectType);
-            },
+            }
         };
         let second = runtime_data.beat_to_seconds(beat.unwrap_or(0.));
 
         for track in tracks {
-            let Some(track_key) = runtime_data.tracks_holder
-                .get_track_key(track) else {
+            let Some(track_key) = runtime_data.tracks_holder.get_track_key(track) else {
                 // tracing::error!(target: DB_DATA, ?track, "Track not found");
                 return Err(EventLoadError::MissingTrack(track.to_string()));
             };
-            let track = runtime_data.tracks_holder
-                .get_track(track_key)
-                .unwrap();
+            let track = runtime_data.tracks_holder.get_track(track_key).unwrap();
             for (name, property) in points.iter_properties() {
                 let existing = if is_path {
                     track.path_properties.get(name).map(|p| p.get_type())
                 } else {
                     track.properties.get(name).map(|p| p.get_type())
-                }.filter(|ty| *ty != WrapBaseValueType::Unknown);
+                }
+                .filter(|ty| *ty != WrapBaseValueType::Unknown);
 
                 let point_data = match existing {
                     None => None,
@@ -1153,7 +1180,7 @@ impl EditingData {
                             tracing::error!(target: DB_DATA, ?e, "Error parsing Custom Event");
                             return Err(EventLoadError::TracksLoadError(e));
                         }
-                    }
+                    },
                 };
                 let prop = if is_path {
                     EventType::AssignPathAnimation(PathPropertyHandle::new(name))
@@ -1170,7 +1197,7 @@ impl EditingData {
                         property: prop,
                         track_key,
                         point_data,
-                    }
+                    },
                 );
             }
         }
@@ -1178,7 +1205,8 @@ impl EditingData {
     }
 
     fn check_window_snaps(color_notes: &mut [ColorNote<ObjectSource>]) {
-        let mut note_types: HashMap<RawNoteColor, Vec<&mut ColorNote<ObjectSource>>> = HashMap::new();
+        let mut note_types: HashMap<RawNoteColor, Vec<&mut ColorNote<ObjectSource>>> =
+            HashMap::new();
         for n in color_notes.iter_mut() {
             let entry = note_types.entry(n.color.raw()).or_default();
             entry.push(n)
@@ -1243,5 +1271,4 @@ impl EditingData {
             b.angle_offset_deg = angle - b.cut_direction.angle_degrees();
         }
     }
-
 }

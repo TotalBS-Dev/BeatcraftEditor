@@ -1,12 +1,19 @@
 use crate::data::map_editing::DataElement;
 use crate::data::map_editing::resolver::Value;
-use crate::data::map_editing::values::{ArcMidAnchorModeValue, BoolValue, CutDirectionValue, F32Value, I32Value, NoteTypeValue, OptVec2Value, OptVec3Value, OptionalBoolValue, OptionalColorValue, OptionalF32Value, U8Value};
+use crate::data::map_editing::values::{
+    ArcMidAnchorModeValue, BoolValue, CutDirectionValue, F32Value, I32Value, NoteTypeValue,
+    OptVec2Value, OptVec3Value, OptionalBoolValue, OptionalColorValue, OptionalF32Value, U8Value,
+};
+use bs_mapping_data::animation::Animation;
+use bs_mapping_data::custom_v2::{
+    CommonCustomDataV2, CustomArcDataV2, CustomBombDataV2, CustomNoteDataV2, CustomObstacleDataV2,
+};
+use bs_mapping_data::custom_v3::{
+    CommonCustomDataV3, CustomBombDataV3, CustomChainDataV3, CustomNoteDataV3, CustomObstacleDataV3,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::ops::Deref;
-use bs_mapping_data::animation::Animation;
-use bs_mapping_data::custom_v2::{CommonCustomDataV2, CustomArcDataV2, CustomBombDataV2, CustomNoteDataV2, CustomObstacleDataV2};
-use bs_mapping_data::custom_v3::{CommonCustomDataV3, CustomBombDataV3, CustomChainDataV3, CustomNoteDataV3, CustomObstacleDataV3};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ObjectSource {
@@ -105,13 +112,13 @@ impl Deref for ObstacleCustomData {
 pub struct ChainCustomData {
     #[serde(flatten)]
     pub base: CustomData,
-    
+
     pub disable_note_gravity: BoolValue,
     pub disable_note_look: BoolValue,
-    
+
     pub spawn_effect: OptionalBoolValue,
     pub disable_debris: BoolValue,
-    
+
     pub tail_coordinates: OptVec2Value,
 }
 impl Deref for ChainCustomData {
@@ -235,7 +242,7 @@ impl From<&CommonCustomDataV2> for CustomData {
             uninteractable: value.uninteractable.into(),
             color: value.color.into(),
             animation: value.animation.clone().map(Into::into),
-            track: value.track.clone()
+            track: value.track.clone(),
         }
     }
 }
@@ -273,7 +280,7 @@ impl From<&CustomObstacleDataV2> for ObstacleCustomData {
 impl From<&CustomArcDataV2> for ArcCustomData {
     fn from(value: &CustomArcDataV2) -> Self {
         Self {
-            base: (&value.base).into()
+            base: (&value.base).into(),
         }
     }
 }
@@ -337,5 +344,3 @@ impl From<&CustomChainDataV3> for ChainCustomData {
         }
     }
 }
-
-

@@ -15,9 +15,9 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 
 #[cfg(feature = "spectrogram")]
-use rustfft::{FftPlanner, num_complex::Complex};
-#[cfg(feature = "spectrogram")]
 use glow::{self, HasContext};
+#[cfg(feature = "spectrogram")]
+use rustfft::{FftPlanner, num_complex::Complex};
 
 use self::al::{ALenum, ALfloat, ALint, ALsizei, ALuint, ALvoid};
 
@@ -47,7 +47,13 @@ pub trait AlInterface {
     unsafe fn source_unqueue_buffers(source: ALuint, nb: ALsizei, buffers: *mut ALuint);
     /// # Safety
     /// must bind to openAL or no-op
-    unsafe fn buffer_data(buffer: ALuint, format: ALenum, data: *const ALvoid, size: ALsizei, samplerate: ALsizei);
+    unsafe fn buffer_data(
+        buffer: ALuint,
+        format: ALenum,
+        data: *const ALvoid,
+        size: ALsizei,
+        samplerate: ALsizei,
+    );
     /// # Safety
     /// must bind to openAL or no-op
     unsafe fn source_queue_buffers(source: ALuint, nb: ALsizei, buffers: *const ALuint);
@@ -80,84 +86,122 @@ pub trait AlInterface {
     unsafe fn get_error() -> ALenum;
 }
 
-
 #[cfg(feature = "link_open_al")]
 pub struct NativeOpenAL;
 
 #[cfg(feature = "link_open_al")]
 impl AlInterface for NativeOpenAL {
     unsafe fn gen_buffers(n: ALsizei, buffers: *mut ALuint) {
-        unsafe { al::alGenBuffers(n, buffers); }
+        unsafe {
+            al::alGenBuffers(n, buffers);
+        }
     }
 
     unsafe fn gen_sources(n: ALsizei, sources: *mut ALuint) {
-        unsafe { al::alGenSources(n, sources); }
+        unsafe {
+            al::alGenSources(n, sources);
+        }
     }
 
     unsafe fn gen_filters(n: ALsizei, filters: *mut ALuint) {
-        unsafe { al::alGenFilters(n, filters); }
+        unsafe {
+            al::alGenFilters(n, filters);
+        }
     }
 
     unsafe fn filter_i(filter: ALuint, param: ALenum, i_value: ALint) {
-        unsafe { al::alFilteri(filter, param, i_value); }
+        unsafe {
+            al::alFilteri(filter, param, i_value);
+        }
     }
 
     unsafe fn filter_f(filter: ALuint, param: ALenum, fl_value: ALfloat) {
-        unsafe { al::alFilterf(filter, param, fl_value); }
+        unsafe {
+            al::alFilterf(filter, param, fl_value);
+        }
     }
 
     unsafe fn get_source_i(source: ALuint, param: ALenum, value: *mut ALint) {
-        unsafe { al::alGetSourcei(source, param, value); }
+        unsafe {
+            al::alGetSourcei(source, param, value);
+        }
     }
 
     unsafe fn source_unqueue_buffers(source: ALuint, nb: ALsizei, buffers: *mut ALuint) {
-        unsafe { al::alSourceUnqueueBuffers(source, nb, buffers); }
+        unsafe {
+            al::alSourceUnqueueBuffers(source, nb, buffers);
+        }
     }
 
-    unsafe fn buffer_data(buffer: ALuint, format: ALenum, data: *const ALvoid, size: ALsizei, samplerate: ALsizei) {
-        unsafe { al::alBufferData(buffer, format, data, size, samplerate); }
+    unsafe fn buffer_data(
+        buffer: ALuint,
+        format: ALenum,
+        data: *const ALvoid,
+        size: ALsizei,
+        samplerate: ALsizei,
+    ) {
+        unsafe {
+            al::alBufferData(buffer, format, data, size, samplerate);
+        }
     }
 
     unsafe fn source_queue_buffers(source: ALuint, nb: ALsizei, buffers: *const ALuint) {
-        unsafe { al::alSourceQueueBuffers(source, nb, buffers); }
+        unsafe {
+            al::alSourceQueueBuffers(source, nb, buffers);
+        }
     }
 
     unsafe fn source_play(source: ALuint) {
-        unsafe { al::alSourcePlay(source); }
+        unsafe {
+            al::alSourcePlay(source);
+        }
     }
 
     unsafe fn source_pause(source: ALuint) {
-        unsafe { al::alSourcePause(source); }
+        unsafe {
+            al::alSourcePause(source);
+        }
     }
 
     unsafe fn source_stop(source: ALuint) {
-        unsafe { al::alSourceStop(source); }
+        unsafe {
+            al::alSourceStop(source);
+        }
     }
 
     unsafe fn source_i(source: ALuint, param: ALenum, value: ALint) {
-        unsafe { al::alSourcei(source, param, value); }
+        unsafe {
+            al::alSourcei(source, param, value);
+        }
     }
 
     unsafe fn source_f(source: ALuint, param: ALenum, value: ALfloat) {
-        unsafe { al::alSourcef(source, param, value); }
+        unsafe {
+            al::alSourcef(source, param, value);
+        }
     }
 
     unsafe fn delete_sources(n: ALsizei, sources: *const ALuint) {
-        unsafe { al::alDeleteSources(n, sources); }
+        unsafe {
+            al::alDeleteSources(n, sources);
+        }
     }
 
     unsafe fn delete_filters(n: ALsizei, filters: *const ALuint) {
-        unsafe { al::alDeleteFilters(n, filters); }
+        unsafe {
+            al::alDeleteFilters(n, filters);
+        }
     }
 
     unsafe fn delete_buffers(n: ALsizei, buffers: *const ALuint) {
-        unsafe { al::alDeleteBuffers(n, buffers); }
+        unsafe {
+            al::alDeleteBuffers(n, buffers);
+        }
     }
     unsafe fn get_error() -> ALenum {
         unsafe { al::alGetError() }
     }
 }
-
 
 type AudioTask = Box<dyn FnMut() -> TaskAction + Send>;
 
@@ -229,10 +273,7 @@ struct SpectrogramState {
 
 impl<Al: AlInterface> AudioSystem<Al> {
     #[cfg(feature = "link_open_al")]
-    pub fn new(
-        #[cfg(feature = "spectrogram")]
-        gl: Arc<glow::Context>,
-    ) -> Result<Self, AudioError> {
+    pub fn new(#[cfg(feature = "spectrogram")] gl: Arc<glow::Context>) -> Result<Self, AudioError> {
         unsafe {
             let device = al::alcOpenDevice(ptr::null());
             if device.is_null() {
@@ -264,14 +305,15 @@ impl<Al: AlInterface> AudioSystem<Al> {
             #[cfg(feature = "tracing")]
             tracing::debug!(target: DB_AUDIO, "Bound to device: {}", name);
             #[cfg(not(feature = "tracing"))]
-            { let _ = name; }
-
+            {
+                let _ = name;
+            }
 
             let mut s = Self::from_existing(
                 device,
                 context,
                 #[cfg(feature = "spectrogram")]
-                gl
+                gl,
             );
             s.do_resource_cleanup = true;
             #[cfg(feature = "tracing")]
@@ -283,8 +325,7 @@ impl<Al: AlInterface> AudioSystem<Al> {
     pub fn from_existing(
         device: *mut al::ALCdevice,
         context: *mut al::ALCcontext,
-        #[cfg(feature = "spectrogram")]
-        gl: Arc<glow::Context>,
+        #[cfg(feature = "spectrogram")] gl: Arc<glow::Context>,
     ) -> Self {
         let (sx, rx) = mpsc::channel();
         let at = AudioThread::new(rx);
@@ -445,7 +486,9 @@ pub fn check_al_error<Al: AlInterface>(where_: impl Display) {
         #[cfg(feature = "tracing")]
         tracing::error!("AL error at: {}: {:#x}", where_, err);
         #[cfg(not(feature = "tracing"))]
-        { let _ = (where_, err); }
+        {
+            let _ = (where_, err);
+        }
     }
 }
 
@@ -504,10 +547,7 @@ pub struct Audio<Al: AlInterface> {
 }
 
 impl<Al: AlInterface> Audio<Al> {
-    pub fn new(
-        audio_sys: &mut AudioSystem<Al>,
-        path: &Path,
-    ) -> Result<Arc<Self>, AudioError> {
+    pub fn new(audio_sys: &mut AudioSystem<Al>, path: &Path) -> Result<Arc<Self>, AudioError> {
         #[cfg(feature = "tracing")]
         let span = tracing::debug_span!("audio init");
         #[cfg(feature = "tracing")]
@@ -563,7 +603,9 @@ impl<Al: AlInterface> Audio<Al> {
         let data2 = Arc::clone(&data);
         let decode_cursor = Arc::clone(&load_pos);
         #[cfg(not(feature = "spectrogram"))]
-        { let _ = decode_cursor; }
+        {
+            let _ = decode_cursor;
+        }
         let loaded2 = Arc::clone(&loaded);
         let sc2 = Arc::clone(&sample_count);
         let dcf2 = Arc::clone(&decode_finished);
@@ -764,7 +806,6 @@ impl<Al: AlInterface> Audio<Al> {
             );
         }
 
-
         let played_frames = played_samples / self.channels as usize;
         let total_frames = played_frames + offset_frames[0].max(0) as usize;
 
@@ -912,7 +953,9 @@ impl<Al: AlInterface> Audio<Al> {
                     #[cfg(feature = "tracing")]
                     tracing::error!(target: DB_AUDIO, "Audio reader encountered an unrecoverable error: {err}");
                     #[cfg(not(feature = "tracing"))]
-                    { let _ = err; }
+                    {
+                        let _ = err;
+                    }
                     *decode_finished.write() = true;
                     *sample_count.write() = Some(*decoded_frames.read());
                     return TaskAction::Remove;
@@ -945,19 +988,25 @@ impl<Al: AlInterface> Audio<Al> {
                 #[cfg(feature = "tracing")]
                 tracing::warn!(target: DB_AUDIO, "IO Error during decode: {}", err);
                 #[cfg(not(feature = "tracing"))]
-                { let _ = err; }
+                {
+                    let _ = err;
+                }
             }
             Err(symphonia::core::errors::Error::DecodeError(err)) => {
                 #[cfg(feature = "tracing")]
                 tracing::warn!(target: DB_AUDIO, "Decode error: {}", err);
                 #[cfg(not(feature = "tracing"))]
-                { let _ = err; }
+                {
+                    let _ = err;
+                }
             }
             Err(err) => {
                 #[cfg(feature = "tracing")]
                 tracing::error!(target: DB_AUDIO, "Audio decoder encountered an unrecoverable error: {}", err);
                 #[cfg(not(feature = "tracing"))]
-                { let _ = err; }
+                {
+                    let _ = err;
+                }
             }
         }
 
@@ -1250,7 +1299,9 @@ impl<Al: AlInterface> Drop for Audio<Al> {
         let mut all_buffers: Vec<u32> = Vec::new();
         {
             let source = self.source.read();
-            let AudioSource { all_buffers: bufs, .. } = &*source;
+            let AudioSource {
+                all_buffers: bufs, ..
+            } = &*source;
             all_buffers.extend_from_slice(bufs);
         }
         if !all_buffers.is_empty() {
@@ -1264,4 +1315,3 @@ impl<Al: AlInterface> Drop for Audio<Al> {
         tracing::debug!(target: DB_AUDIO, "Dropped audio resources");
     }
 }
-

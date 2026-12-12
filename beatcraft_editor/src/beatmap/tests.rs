@@ -334,5 +334,4 @@ fn test_note_v2() -> Result<()> {
     println!("{note:?}");
 
     Ok(())
-
 }

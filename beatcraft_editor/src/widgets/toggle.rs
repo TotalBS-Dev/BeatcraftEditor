@@ -65,8 +65,12 @@ impl egui::Widget for ToggleSwitch<'_> {
     fn ui(self, ui: &mut egui::Ui) -> egui::Response {
         let unit = ui.spacing().interact_size.y;
         let mut size = ui.available_size();
-        if !size.x.is_finite() { size.x = unit * 2.0; }
-        if !size.y.is_finite() { size.y = unit * 2.0; }
+        if !size.x.is_finite() {
+            size.x = unit * 2.0;
+        }
+        if !size.y.is_finite() {
+            size.y = unit * 2.0;
+        }
 
         let (rect, mut response) = ui.allocate_exact_size(size, egui::Sense::click());
 

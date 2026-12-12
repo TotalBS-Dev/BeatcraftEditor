@@ -13,41 +13,40 @@ use keybinds::KeySeq;
 use tracing::Level;
 
 #[cfg(feature = "mapper")]
+use crate::DB_AUDIO;
+#[cfg(feature = "mapper")]
 use crate::beatmap::BeatmapEditor;
+#[cfg(feature = "mapper")]
+use crate::beatmap::data::info::Info;
 use crate::config::AppData;
 #[cfg(feature = "mapper")]
 use crate::data::map_editing::object_data::ObjectSource;
-use beatcraft_renderlib::mesh::{
-    EnvData, EnvMeshData, EnvPlacementData, EventGroup, IdList, LightGroup, LightMeshData,
-    MeshType, SessionData, SpectrogramData, TypeData, VertexId, UvId, NormalId,
-};
+use crate::data::mesh::EnvPlacementDataExt;
 #[cfg(feature = "mesh-editor")]
 use crate::keymap::ContextGuard;
-use crate::light_mesh::{
-    LightMesh, Part,
-};
+use crate::light_mesh::{LightMesh, Part};
 #[cfg(feature = "mesh-editor")]
 use crate::light_mesh::{
-    LightMeshMetaSnapshot, LightMeshPartSnapshot, LightMeshPlacementSnapshot,
-    LightMeshSnapshot,
+    LightMeshMetaSnapshot, LightMeshPartSnapshot, LightMeshPlacementSnapshot, LightMeshSnapshot,
 };
-use beatcraft_renderlib::shader_data::{InstanceData, MaterialData};
-use crate::render::{GpuMesh, Renderer, SpectrogramDataExt, LIGHT_COLORS};
-use crate::{load_app_data, save_app_data, ContextScrollExt, RefDuper, DB_LOGIC, DB_MAIN, DB_RENDER};
-#[cfg(feature = "mapper")]
-use crate::DB_AUDIO;
+use crate::render::{GpuMesh, LIGHT_COLORS, Renderer, SpectrogramDataExt};
+use crate::{
+    ContextScrollExt, DB_LOGIC, DB_MAIN, DB_RENDER, RefDuper, load_app_data, save_app_data,
+};
 #[cfg(feature = "mapper")]
 use beatcraft_audiolib::{AudioSystem, NativeOpenAL};
+use beatcraft_renderlib::mesh::{
+    EnvData, EnvMeshData, EnvPlacementData, EventGroup, IdList, LightGroup, LightMeshData,
+    MeshType, NormalId, SessionData, SpectrogramData, TypeData, UvId, VertexId,
+};
+use beatcraft_renderlib::shader_data::{InstanceData, MaterialData};
 #[cfg(feature = "mapper")]
 use beatmap_core::RuntimeData;
-#[cfg(feature = "mapper")]
-use beatmap_core::beatmap::{BombNote, ChainNote, ColorNote, ObjectType, Obstacle};
 use beatmap_core::beatmap::timeline::{ObjectId, PrecomputedGameObject, Timeline};
 #[cfg(feature = "mapper")]
-use bs_mapping_data::AudioDataFile;
+use beatmap_core::beatmap::{BombNote, ChainNote, ColorNote, ObjectType, Obstacle};
 #[cfg(feature = "mapper")]
-use crate::beatmap::data::info::Info;
-use crate::data::mesh::EnvPlacementDataExt;
+use bs_mapping_data::AudioDataFile;
 
 #[derive(Copy, Clone)]
 pub struct Camera {
@@ -908,7 +907,9 @@ pub enum HistoryEntry {
     #[cfg(feature = "mapper")]
     BeatmapChains(Timeline<PrecomputedGameObject<ChainNote<ObjectSource>, ObjectSource>>),
     #[cfg(feature = "mapper")]
-    BeatmapArcs(Timeline<PrecomputedGameObject<beatmap_core::beatmap::Arc<ObjectSource>, ObjectSource>>),
+    BeatmapArcs(
+        Timeline<PrecomputedGameObject<beatmap_core::beatmap::Arc<ObjectSource>, ObjectSource>>,
+    ),
     #[cfg(feature = "mapper")]
     BeatmapRuntimeData(Box<RuntimeData>),
 }
@@ -1555,12 +1556,18 @@ impl App {
                     ModelEditorContext::Notes => ctxs.push("notes"),
                 }
                 Some(self.data.keymaps.scope_ctx(ctxs))
-            },
+            }
             #[cfg(feature = "mapper")]
             EditorContext::Map(map_editor_context) => match map_editor_context {
-                MapEditorContext::Beatmap => Some(self.data.keymaps.scope_ctx(vec!["editor", "beatmap"])),
-                MapEditorContext::Lightshow => Some(self.data.keymaps.scope_ctx(vec!["editor", "lightshow"])),
-                MapEditorContext::Audio => Some(self.data.keymaps.scope_ctx(vec!["editor", "audio"])),
+                MapEditorContext::Beatmap => {
+                    Some(self.data.keymaps.scope_ctx(vec!["editor", "beatmap"]))
+                }
+                MapEditorContext::Lightshow => {
+                    Some(self.data.keymaps.scope_ctx(vec!["editor", "lightshow"]))
+                }
+                MapEditorContext::Audio => {
+                    Some(self.data.keymaps.scope_ctx(vec!["editor", "audio"]))
+                }
             },
             EditorContext::None => None,
         }
@@ -1592,33 +1599,31 @@ impl App {
         if self.data.keymaps.pressed("save") {
             match self.context {
                 #[cfg(feature = "mesh-editor")]
-                EditorContext::Model(ModelEditorContext::Environment) => {
-                    match self.mode {
-                        EditorMode::View => {
-                            if let Err(e) = self.save_session() {
-                                self.state.status = "Failed to save session".into();
-                                eprintln!("Failed to save session:\n{e}");
-                                self.state.status_timer = 2.;
-                            } else {
-                                self.state.status = "[Saved]".into();
-                                self.state.title_content = Some("[Saved]".into());
-                                self.state.status_timer = 2.;
-                            }
-                        }
-                        EditorMode::Assembly | EditorMode::Edit => {
-                            if let Err(e) = self.save_current_mesh() {
-                                self.state.status = "Failed to save mesh".into();
-                                eprintln!("Failed to save mesh:\n{e}");
-                                self.state.status_timer = 2.;
-                            } else {
-                                self.state.status = "[Saved]".into();
-                                self.state.title_content = Some("[Saved]".into());
-                                self.state.status_timer = 2.;
-                            }
+                EditorContext::Model(ModelEditorContext::Environment) => match self.mode {
+                    EditorMode::View => {
+                        if let Err(e) = self.save_session() {
+                            self.state.status = "Failed to save session".into();
+                            eprintln!("Failed to save session:\n{e}");
+                            self.state.status_timer = 2.;
+                        } else {
+                            self.state.status = "[Saved]".into();
+                            self.state.title_content = Some("[Saved]".into());
+                            self.state.status_timer = 2.;
                         }
                     }
-                }
-                _ => {},
+                    EditorMode::Assembly | EditorMode::Edit => {
+                        if let Err(e) = self.save_current_mesh() {
+                            self.state.status = "Failed to save mesh".into();
+                            eprintln!("Failed to save mesh:\n{e}");
+                            self.state.status_timer = 2.;
+                        } else {
+                            self.state.status = "[Saved]".into();
+                            self.state.title_content = Some("[Saved]".into());
+                            self.state.status_timer = 2.;
+                        }
+                    }
+                },
+                _ => {}
             }
         }
         if self.data.keymaps.pressed("copy") {
@@ -1790,7 +1795,10 @@ impl App {
                         if audio.is_playing() {
                             audio.pause();
                             if self.map_editor.grid_snap {
-                                self.render.renderer.beatmap.snap_to_grid(self.map_editor.scroll_step);
+                                self.render
+                                    .renderer
+                                    .beatmap
+                                    .snap_to_grid(self.map_editor.scroll_step);
                             }
                         } else {
                             tracing::debug!(target: DB_AUDIO, "seeking to map");
@@ -1869,10 +1877,12 @@ impl App {
                             && let Some(audio) = map.audio.as_ref()
                             && let Some(length) = audio.length_seconds()
                         {
-                            self.render
-                                .renderer
-                                .beatmap
-                                .scroll(scroll.signum(), self.map_editor.scroll_step, self.map_editor.grid_snap, controller.runtime_data.seconds_to_beat(length) as f64);
+                            self.render.renderer.beatmap.scroll(
+                                scroll.signum(),
+                                self.map_editor.scroll_step,
+                                self.map_editor.grid_snap,
+                                controller.runtime_data.seconds_to_beat(length) as f64,
+                            );
                             let beat = self.render.renderer.beatmap.beat();
                             let seconds = controller.runtime_data.beat_to_seconds(beat);
                             let _ = audio.seek(seconds);
@@ -1897,8 +1907,7 @@ impl App {
             } else {
                 0.25
             };
-            let forward =
-                Vec2::from_angle(-self.cam().yaw - 90f32.to_radians()) * move_speed;
+            let forward = Vec2::from_angle(-self.cam().yaw - 90f32.to_radians()) * move_speed;
             let right = Vec2::from_angle(-self.cam().yaw) * move_speed;
             let forward = Vec3::new(forward.x, 0., forward.y);
             let right = Vec3::new(right.x, 0., right.y);

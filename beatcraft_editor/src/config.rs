@@ -6,15 +6,15 @@ use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+use crate::DB_DATA;
+use crate::keymap::KeymapSystem;
+use beatcraft_editor_proc::when;
+use bs_mapping_data::InfoFile;
 use chrono::DateTime;
 use fluent_templates::fluent_bundle::FluentValue;
 use fluent_templates::{LanguageIdentifier, Loader, static_loader};
 use keybinds::KeySeq;
 use serde::{Deserialize, Serialize};
-use beatcraft_editor_proc::when;
-use crate::DB_DATA;
-use bs_mapping_data::InfoFile;
-use crate::keymap::KeymapSystem;
 
 static_loader! {
     static LOCALES = {
@@ -134,8 +134,8 @@ pub enum ProjectType {
 
 impl KeymapSystem {
     /// Registers the default keymaps
+    #[rustfmt::skip]
     pub fn init(&mut self) {
-
         macro_rules! key {
             ( $id:literal, $when:expr, $( $ks:literal ),+ $(,)? ) => {
                 self.register_keybind(

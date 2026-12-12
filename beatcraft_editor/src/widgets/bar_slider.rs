@@ -1,8 +1,8 @@
 use egui::emath::Numeric;
 use egui::text::{CCursor, CCursorRange};
 use egui::{
-    pos2, vec2, Align2, Color32, Direction, FontId, Layout, Rect, Response, Sense, Ui,
-    UiBuilder, Widget,
+    Align2, Color32, Direction, FontId, Layout, Rect, Response, Sense, Ui, UiBuilder, Widget, pos2,
+    vec2,
 };
 use std::ops::RangeInclusive;
 
@@ -216,9 +216,11 @@ impl<T: Numeric> Widget for BarSlider<'_, T> {
             if self.editable && response.double_clicked() {
                 let now = ui.input(|i| i.time);
                 if let Some((prev, t)) = ui.data(|d| d.get_temp::<(f64, f64)>(prev_id))
-                    && now - t < 1.0 && apply(self.value, prev) {
-                        response.mark_changed();
-                    }
+                    && now - t < 1.0
+                    && apply(self.value, prev)
+                {
+                    response.mark_changed();
+                }
                 let v = self.value.to_f64().clamp(vmin, vmax);
                 buffer = Some(format!("{:.*}", self.decimals, v));
                 just_started = true;
@@ -230,10 +232,11 @@ impl<T: Numeric> Widget for BarSlider<'_, T> {
                 };
                 let mut new = lo + (t.clamp(0.0, 1.0) as f64) * span;
                 if let Some(step) = self.step
-                    && step > 0.0 {
-                        new = lo + ((new - lo) / step).round() * step;
-                        new = new.clamp(vmin, vmax);
-                    }
+                    && step > 0.0
+                {
+                    new = lo + ((new - lo) / step).round() * step;
+                    new = new.clamp(vmin, vmax);
+                }
                 if apply(self.value, new) {
                     response.mark_changed();
                 }
@@ -263,11 +266,17 @@ impl<T: Numeric> Widget for BarSlider<'_, T> {
             let fill_rect = if horizontal {
                 Rect::from_min_max(
                     pos2(rect.left(), center.y - self.fill_thickness / 2.0),
-                    pos2(rect.left() + t * self.length, center.y + self.fill_thickness / 2.0),
+                    pos2(
+                        rect.left() + t * self.length,
+                        center.y + self.fill_thickness / 2.0,
+                    ),
                 )
             } else {
                 Rect::from_min_max(
-                    pos2(center.x - self.fill_thickness / 2.0, rect.bottom() - t * self.length),
+                    pos2(
+                        center.x - self.fill_thickness / 2.0,
+                        rect.bottom() - t * self.length,
+                    ),
                     pos2(center.x + self.fill_thickness / 2.0, rect.bottom()),
                 )
             };
@@ -306,7 +315,13 @@ impl<T: Numeric> Widget for BarSlider<'_, T> {
                     pos2(center.x + self.text_offset, y)
                 };
 
-                painter.text(text_center, Align2::CENTER_CENTER, text, font.clone(), color);
+                painter.text(
+                    text_center,
+                    Align2::CENTER_CENTER,
+                    text,
+                    font.clone(),
+                    color,
+                );
             }
         }
 
@@ -344,9 +359,11 @@ impl<T: Numeric> Widget for BarSlider<'_, T> {
             if finished {
                 if !escaped
                     && let Ok(x) = buf.trim().replace(',', ".").parse::<f64>()
-                        && x.is_finite() && apply(self.value, x.clamp(vmin, vmax)) {
-                            response.mark_changed();
-                        }
+                    && x.is_finite()
+                    && apply(self.value, x.clamp(vmin, vmax))
+                {
+                    response.mark_changed();
+                }
                 ui.data_mut(|d| d.remove::<String>(edit_id));
             } else {
                 ui.data_mut(|d| d.insert_temp(edit_id, buf));

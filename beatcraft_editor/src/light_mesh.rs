@@ -11,21 +11,21 @@ use indexmap::IndexMap;
 #[cfg(feature = "mesh-editor")]
 use indexmap::map::MutableKeys;
 
-use beatcraft_renderlib::shader_data::MaterialFlags;
 use crate::config::LocaleCache;
 use beatcraft_renderlib::mesh::{
-    BillboardData, ComputeNormalData, ComputeVertexData, LightMeshData, MaterialData,
-    MeshType, NormalId, PartData, PlacementData, ShaderSettingsData, StateSet,
-    TriangleData, TriangleEntry, UvId, VertRefData, VertexId, BloomfogStyle,
+    BillboardData, BloomfogStyle, ComputeNormalData, ComputeVertexData, LightMeshData,
+    MaterialData, MeshType, NormalId, PartData, PlacementData, ShaderSettingsData, StateSet,
+    TriangleData, TriangleEntry, UvId, VertRefData, VertexId,
 };
+use beatcraft_renderlib::shader_data::MaterialFlags;
 
+#[cfg(feature = "mesh-editor")]
+use crate::RefDuper;
 #[cfg(feature = "mesh-editor")]
 use crate::editor::DataSwap;
 #[cfg(feature = "mesh-editor")]
 use crate::renaming::light_mesh::rehash;
 use crate::{DB_DATA, DB_MATH};
-#[cfg(feature = "mesh-editor")]
-use crate::RefDuper;
 use bs_mapping_data::easing::Easing;
 
 #[derive(Debug, Clone)]

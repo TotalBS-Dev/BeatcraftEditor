@@ -5,13 +5,13 @@ use eframe::glow;
 use egui::Ui;
 use glam::{Quat, Vec2, Vec3};
 
-use beatcraft_renderlib::mesh::VertexId;
 use crate::editor::{self, App, RotationDisplayMode};
 use crate::light_mesh::{self, ComputeVertex, Part};
+use beatcraft_renderlib::mesh::VertexId;
 use bs_mapping_data::easing::Easing;
 
-use crate::{RefDuper, BUTTON_ROW_HEIGHT};
 use crate::widgets::math_values::{MathDragValue, MathDragValueOpt, MultiMathValue};
+use crate::{BUTTON_ROW_HEIGHT, RefDuper};
 
 pub fn trigger_history<T: 'static + Clone + Send + Sync>(
     ui: &mut egui::Ui,
@@ -66,7 +66,8 @@ pub fn vec3_row<T: 'static + Clone + Send + Sync>(
                 |ui| {
                     let id = ui.next_auto_id();
 
-                    let (rect, _) = ui.allocate_exact_size([w3, BUTTON_ROW_HEIGHT].into(), egui::Sense::empty());
+                    let (rect, _) = ui
+                        .allocate_exact_size([w3, BUTTON_ROW_HEIGHT].into(), egui::Sense::empty());
 
                     let mut child_ui =
                         ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(*ui.layout()));
@@ -129,7 +130,8 @@ pub fn vec2_row<T: 'static + Clone + Send + Sync>(
                 |ui| {
                     let id = ui.next_auto_id();
 
-                    let (rect, _) = ui.allocate_exact_size([w2, BUTTON_ROW_HEIGHT].into(), egui::Sense::empty());
+                    let (rect, _) = ui
+                        .allocate_exact_size([w2, BUTTON_ROW_HEIGHT].into(), egui::Sense::empty());
 
                     let mut child_ui =
                         ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(*ui.layout()));

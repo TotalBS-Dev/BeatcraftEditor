@@ -1,4 +1,4 @@
-use egui::{pos2, vec2, Color32, Rect, Response, Sense, Stroke, Ui, Widget};
+use egui::{Color32, Rect, Response, Sense, Stroke, Ui, Widget, pos2, vec2};
 
 pub struct SongOverview<'a> {
     position: &'a mut f32,

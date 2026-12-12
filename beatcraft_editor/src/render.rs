@@ -3,16 +3,19 @@ use std::f32;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use eframe::glow::{self, HasContext, NativeProgram, SHADER_STORAGE_BUFFER};
-use glam::{FloatExt, Mat3, Mat4, Quat, Vec2, Vec3, Vec4, Vec4Swizzles};
-use indexmap::IndexMap;
-use beatmap_core::proc::hex;
 #[cfg(feature = "mapper")]
 use crate::beatmap::render::BeatmapRenderer;
 use crate::light_mesh::{LightMesh, Part, Triangle, Vertex};
 use crate::{DB_RENDER, RefDuper};
 use beatcraft_renderlib::mesh::{MaterialData, ShaderSettingsData};
-use beatcraft_renderlib::shader_data::{RenderPass, RenderMode, InstanceData, MaterialType, BillboardDesc, MaterialData as MatData, MaterialFlags, ColorLayer};
+use beatcraft_renderlib::shader_data::{
+    BillboardDesc, ColorLayer, InstanceData, MaterialData as MatData, MaterialFlags, MaterialType,
+    RenderMode, RenderPass,
+};
+use beatmap_core::proc::hex;
+use eframe::glow::{self, HasContext, NativeProgram, SHADER_STORAGE_BUFFER};
+use glam::{FloatExt, Mat3, Mat4, Quat, Vec2, Vec3, Vec4, Vec4Swizzles};
+use indexmap::IndexMap;
 
 static MISSING_TEXTURE_BYTES: &[u8] = include_bytes!("./assets/textures/missing.png");
 
@@ -575,12 +578,7 @@ impl GpuMesh {
             let mat = placement.transform();
             let part = light_mesh.parts.get(&placement.part).unwrap();
             let bb_idx = placement.billboard.as_ref().map(|bb| {
-                let desc = BillboardDesc::new(
-                    bb.origin,
-                    bb.axis,
-                    bb.normal,
-                    bb.camera_lock,
-                );
+                let desc = BillboardDesc::new(bb.origin, bb.axis, bb.normal, bb.camera_lock);
                 if let Some((idx, _)) = billboards.iter().enumerate().find(|(_, d)| **d == desc) {
                     (idx + 1) as u8
                 } else {
@@ -626,7 +624,9 @@ impl GpuMesh {
             let n2 = Vec4::new(1., 1., 0., 0.);
             let n3 = Vec4::new(1., -1., 0., 0.);
             vertice_us.extend_from_slice(&[p0, p3, p1, p1, p3, p2]);
-            materials.extend_from_slice(&[MatData::new(c, MaterialType::Solid, MaterialFlags::new()); 6]);
+            materials.extend_from_slice(
+                &[MatData::new(c, MaterialType::Solid, MaterialFlags::new()); 6],
+            );
             normal_vs.extend_from_slice(&[n0, n3, n1, n1, n3, n2]);
         };
 
@@ -792,7 +792,14 @@ impl SpectrogramDataExt for beatcraft_renderlib::mesh::SpectrogramData {
 
         tracing::trace!(target: DB_RENDER, ?geo, ?norms, "Constructed {} towers", self.count * tower_multiplier);
 
-        let mats = vec![MatData::new(ColorLayer::L0, MaterialType::Solid, MaterialFlags::new().with_override_black(true)); geo.len()];
+        let mats = vec![
+            MatData::new(
+                ColorLayer::L0,
+                MaterialType::Solid,
+                MaterialFlags::new().with_override_black(true)
+            );
+            geo.len()
+        ];
 
         let mut i = 0;
         let mut next_uv = || -> Vec2 {
@@ -1445,13 +1452,7 @@ impl Renderer {
     //     }
     // }
 
-    pub(crate) fn set_vec3(
-        &self,
-        gl: &glow::Context,
-        prog: NativeProgram,
-        name: &str,
-        v: Vec3,
-    ) {
+    pub(crate) fn set_vec3(&self, gl: &glow::Context, prog: NativeProgram, name: &str, v: Vec3) {
         unsafe {
             if let Some(l) = gl.get_uniform_location(prog, name) {
                 gl.uniform_3_f32(Some(&l), v.x, v.y, v.z);
@@ -1460,13 +1461,7 @@ impl Renderer {
             }
         }
     }
-    pub(crate) fn set_vec2(
-        &self,
-        gl: &glow::Context,
-        prog: NativeProgram,
-        name: &str,
-        v: Vec2,
-    ) {
+    pub(crate) fn set_vec2(&self, gl: &glow::Context, prog: NativeProgram, name: &str, v: Vec2) {
         unsafe {
             if let Some(l) = gl.get_uniform_location(prog, name) {
                 gl.uniform_2_f32(Some(&l), v.x, v.y);
@@ -1475,13 +1470,7 @@ impl Renderer {
             }
         }
     }
-    pub(crate) fn set_float(
-        &self,
-        gl: &glow::Context,
-        prog: NativeProgram,
-        name: &str,
-        v: f32,
-    ) {
+    pub(crate) fn set_float(&self, gl: &glow::Context, prog: NativeProgram, name: &str, v: f32) {
         unsafe {
             if let Some(l) = gl.get_uniform_location(prog, name) {
                 gl.uniform_1_f32(Some(&l), v);
@@ -1490,13 +1479,7 @@ impl Renderer {
             }
         }
     }
-    pub(crate) fn set_int(
-        &self,
-        gl: &glow::Context,
-        prog: NativeProgram,
-        name: &str,
-        v: i32,
-    ) {
+    pub(crate) fn set_int(&self, gl: &glow::Context, prog: NativeProgram, name: &str, v: i32) {
         unsafe {
             if let Some(l) = gl.get_uniform_location(prog, name) {
                 gl.uniform_1_i32(Some(&l), v);
@@ -1505,13 +1488,7 @@ impl Renderer {
             }
         }
     }
-    pub(crate) fn set_uint(
-        &self,
-        gl: &glow::Context,
-        prog: NativeProgram,
-        name: &str,
-        v: u32,
-    ) {
+    pub(crate) fn set_uint(&self, gl: &glow::Context, prog: NativeProgram, name: &str, v: u32) {
         unsafe {
             if let Some(l) = gl.get_uniform_location(prog, name) {
                 gl.uniform_1_u32(Some(&l), v);
@@ -2318,7 +2295,12 @@ impl BloomfogRenderer {
                 Some(self.light_depth.depth),
                 2,
             );
-            renderer.set_int(gl, renderer.mesh, "u_render_mode", RenderMode::Beatcraft.into());
+            renderer.set_int(
+                gl,
+                renderer.mesh,
+                "u_render_mode",
+                RenderMode::Beatcraft.into(),
+            );
             renderer.set_int(gl, renderer.mesh, "passType", RenderPass::Normal.into());
             for call in calls {
                 if !call.solid {
@@ -2486,7 +2468,11 @@ impl BloomfogRenderer {
             u_camera_pos *= Mat4::from_quat(cam_rot.conjugate());
             renderer.set_mat4(gl, renderer.mesh, "u_camera_pos", &u_camera_pos);
 
-            for (faces, pass) in [(true, RenderPass::Obstacle), (false, RenderPass::ObstacleEdge)] {gl.depth_mask(faces);
+            for (faces, pass) in [
+                (true, RenderPass::Obstacle),
+                (false, RenderPass::ObstacleEdge),
+            ] {
+                gl.depth_mask(faces);
                 if !faces {
                     // keeps edges from z-fighting the faces they sit on
                     gl.enable(glow::POLYGON_OFFSET_FILL);
@@ -2507,8 +2493,13 @@ impl BloomfogRenderer {
                         "u_render_mode",
                         RenderMode::Beatcraft.into(),
                     );
-                    call.mesh
-                        .draw_tris(gl, &call.instances, call.wireframe, renderer, renderer.mesh);
+                    call.mesh.draw_tris(
+                        gl,
+                        &call.instances,
+                        call.wireframe,
+                        renderer,
+                        renderer.mesh,
+                    );
                     if call.cull {
                         gl.disable(glow::CULL_FACE);
                     }

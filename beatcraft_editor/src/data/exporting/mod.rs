@@ -9,7 +9,11 @@ pub mod v3;
 pub mod v4;
 
 pub trait Exportable: Sized {
-    fn export(data: &EditingData, mods: &[Mod], values: HashMap<String, Value>) -> ExportResult<Self>;
+    fn export(
+        data: &EditingData,
+        mods: &[Mod],
+        values: HashMap<String, Value>,
+    ) -> ExportResult<Self>;
 }
 
 pub enum ExportWarning {
@@ -31,19 +35,11 @@ pub enum ExportWarning {
         value: String,
     },
     /// For chroma
-    IgnoredColor {
-        beat: f32,
-        color: Vec4,
-    },
+    IgnoredColor { beat: f32, color: Vec4 },
     /// For non-v4 exports that have njs changes
-    NJSChange {
-        beat: f32,
-        value: f32,
-    },
+    NJSChange { beat: f32, value: f32 },
     /// Odd beat alignment
-    BeatAlignment {
-        beat: f32,
-    },
+    BeatAlignment { beat: f32 },
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -60,7 +56,7 @@ pub enum ExportResult<V> {
     Err {
         errors: Vec<ExportError>,
         warnings: Vec<ExportWarning>,
-    }
+    },
 }
 
 pub enum Mod {
@@ -71,11 +67,11 @@ pub enum Mod {
 }
 
 impl EditingData {
-    pub fn export<V: Exportable>(&self, mods: &[Mod], values: HashMap<String, Value>) -> ExportResult<V> {
+    pub fn export<V: Exportable>(
+        &self,
+        mods: &[Mod],
+        values: HashMap<String, Value>,
+    ) -> ExportResult<V> {
         V::export(self, mods, values)
     }
 }
-
-
-
-

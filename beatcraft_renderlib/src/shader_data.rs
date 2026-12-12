@@ -1,6 +1,6 @@
-use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign};
 use bitfield_struct::bitfield;
 use glam::{Mat4, Vec2, Vec3, Vec4};
+use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign};
 
 #[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
@@ -9,7 +9,6 @@ pub struct InstanceData {
     pub model: Mat4,
     pub colors: [Vec4; 8],
 }
-
 
 #[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
@@ -30,7 +29,7 @@ pub struct GameObjectInstanceData {
 const _: () = const {
     assert!(
         size_of::<InstanceData>() == size_of::<GameObjectInstanceData>()
-        && align_of::<InstanceData>() == align_of::<GameObjectInstanceData>()
+            && align_of::<InstanceData>() == align_of::<GameObjectInstanceData>()
     )
 };
 
@@ -52,7 +51,6 @@ pub enum RenderPass {
     /// Any object
     Highlight = 6,
 }
-
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, bytemuck::Zeroable)]
 #[repr(i32)]
@@ -83,12 +81,22 @@ pub struct BillboardDesc {
     pub normal: Vec3,
     /// Whether to keep the mesh upright instead of being constrained
     /// to the rotation axis.
-    pub camera_lock: f32
+    pub camera_lock: f32,
 }
 
 /// Indicates which color index to use
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, bytemuck::Zeroable, bytemuck::NoUninit)]
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(
+    Copy,
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    bytemuck::Zeroable,
+    bytemuck::NoUninit,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 #[serde(from = "i32", into = "i32")]
 #[repr(i32)]
 pub enum ColorLayer {
@@ -126,8 +134,18 @@ impl From<ColorLayer> for i32 {
     }
 }
 /// Indicates what render passes the vertex participates in.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, bytemuck::Zeroable, bytemuck::NoUninit)]
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(
+    Copy,
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    bytemuck::Zeroable,
+    bytemuck::NoUninit,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 #[serde(from = "i32", into = "i32")]
 #[repr(i32)]
 pub enum MaterialType {
@@ -195,8 +213,17 @@ pub struct WallSides {
     pub right: bool,
 }
 
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, bytemuck::Zeroable)]
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(
+    Copy,
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    bytemuck::Zeroable,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum ShaderStyle {
@@ -207,8 +234,9 @@ pub enum ShaderStyle {
 }
 
 #[bitfield(u32, order = Msb)]
-#[derive(PartialEq, Eq, bytemuck::Zeroable, bytemuck::Pod)]
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(
+    PartialEq, Eq, bytemuck::Zeroable, bytemuck::Pod, serde::Serialize, serde::Deserialize,
+)]
 #[serde(from = "[u32; 1]", into = "[u32; 1]")]
 pub struct MaterialFlags {
     /// Intended for spectrogram towers,
@@ -289,7 +317,6 @@ impl InstanceData {
         self.colors[0] = color;
         self
     }
-
 }
 
 impl GameObjectInstanceData {
@@ -341,7 +368,6 @@ impl GameObjectInstanceData {
         }
     }
 
-
     pub fn bomb_note(
         clipping_plane: Vec4,
         model: Mat4,
@@ -350,15 +376,7 @@ impl GameObjectInstanceData {
         index: u32,
         cut_plane: Vec4,
     ) -> Self {
-        Self::color_note(
-            clipping_plane,
-            model,
-            color,
-            dissolve,
-            0.,
-            index,
-            cut_plane,
-        )
+        Self::color_note(clipping_plane, model, color, dissolve, 0., index, cut_plane)
     }
 
     pub fn obstacle(
@@ -407,16 +425,10 @@ impl GameObjectInstanceData {
     pub fn into_data(self) -> InstanceData {
         self.into()
     }
-
 }
 
 impl BillboardDesc {
-    pub fn new(
-        origin: Vec3,
-        axis: Vec3,
-        normal: Vec3,
-        camera_lock: bool,
-    ) -> Self {
+    pub fn new(origin: Vec3, axis: Vec3, normal: Vec3, camera_lock: bool) -> Self {
         Self {
             origin,
             _skip1: Default::default(),
@@ -436,7 +448,11 @@ impl MaterialData {
             flags: MaterialFlags::new(),
         }
     }
-    pub fn new(color_layer: ColorLayer, material_layer: MaterialType, flags: MaterialFlags) -> Self {
+    pub fn new(
+        color_layer: ColorLayer,
+        material_layer: MaterialType,
+        flags: MaterialFlags,
+    ) -> Self {
         Self {
             color_layer,
             material_layer,
@@ -507,21 +523,18 @@ impl MeshBuilder {
         let norm_v = normal.extend(uv.y);
 
         if let Some(billboard) = billboard {
-            if let Some(idx) = self.billboards
+            if let Some(idx) = self
+                .billboards
                 .iter()
                 .enumerate()
-                .find_map(
-                    |(i, b)| if *b == billboard {
-                        Some(i)
-                    } else {
-                        None
-                    }
-                )
+                .find_map(|(i, b)| if *b == billboard { Some(i) } else { None })
             {
                 material_data.flags.set_billboard_index(idx as u8 + 1);
             } else if self.billboards.len() < 15 {
                 self.billboards.push(billboard);
-                material_data.flags.set_billboard_index(self.billboards.len() as u8);
+                material_data
+                    .flags
+                    .set_billboard_index(self.billboards.len() as u8);
             } else {
                 return Err(MeshError::TooManyBillboards);
             }
@@ -536,7 +549,14 @@ impl MeshBuilder {
 
     #[allow(clippy::type_complexity)]
     /// returns frozen lists of data, ready to be uploaded to the GPU
-    pub fn finalize(self) -> (Box<[Vec4]>, Box<[Vec4]>, Box<[MaterialData]>, Box<[BillboardDesc]>) {
+    pub fn finalize(
+        self,
+    ) -> (
+        Box<[Vec4]>,
+        Box<[Vec4]>,
+        Box<[MaterialData]>,
+        Box<[BillboardDesc]>,
+    ) {
         (
             Box::from(self.position_us),
             Box::from(self.normal_vs),
@@ -559,7 +579,6 @@ impl BitAnd for WallSides {
     }
 }
 
-
 impl From<[u32; 1]> for MaterialFlags {
     fn from(value: [u32; 1]) -> Self {
         let [x] = value;
@@ -572,7 +591,6 @@ impl From<MaterialFlags> for [u32; 1] {
         [value.into()]
     }
 }
-
 
 impl MaterialFlags {
     pub fn is_empty(&self) -> bool {
@@ -631,10 +649,3 @@ impl BitAndAssign for MaterialFlags {
         *self = *self & rhs
     }
 }
-
-
-
-
-
-
-

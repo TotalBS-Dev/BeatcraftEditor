@@ -1,6 +1,6 @@
+use crate::keymap::{KeymapSystem, paint_hint_parts};
 use egui::{Color32, Id, Response, Ui, Widget};
 use keybinds::KeyInput;
-use crate::keymap::{KeymapSystem, paint_hint_parts};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Corner {
@@ -106,9 +106,24 @@ impl<'a> KeybindHint<'a> {
     }
 
     pub fn show(self, ui: &Ui, keymaps: &KeymapSystem) {
-        let Self { name, rect, response, placement, gap, always, require_active, scale, bg } = self;
+        let Self {
+            name,
+            rect,
+            response,
+            placement,
+            gap,
+            always,
+            require_active,
+            scale,
+            bg,
+        } = self;
 
-        let id = Id::unique(("keybind_hint", name, rect.min.x.to_bits(), rect.min.y.to_bits()));
+        let id = Id::unique((
+            "keybind_hint",
+            name,
+            rect.min.x.to_bits(),
+            rect.min.y.to_bits(),
+        ));
         let layer = egui::LayerId::new(egui::Order::Foreground, id);
 
         if !always && !hint_is_hovered(ui, layer, response) {
@@ -121,7 +136,16 @@ impl<'a> KeybindHint<'a> {
             return;
         };
 
-        paint_hint(ui, layer, rect, placement, gap, scale, &[HintPart::Keys(seq.as_slice())], bg);
+        paint_hint(
+            ui,
+            layer,
+            rect,
+            placement,
+            gap,
+            scale,
+            &[HintPart::Keys(seq.as_slice())],
+            bg,
+        );
     }
 }
 
@@ -131,7 +155,12 @@ pub struct KeybindHintWidget<'a> {
 }
 
 impl<'a> KeybindHintWidget<'a> {
-    pub fn new(name: &'static str, rect: egui::Rect, response: &'a Response, keymap_system: &'a KeymapSystem) -> Self {
+    pub fn new(
+        name: &'static str,
+        rect: egui::Rect,
+        response: &'a Response,
+        keymap_system: &'a KeymapSystem,
+    ) -> Self {
         Self {
             inner: KeybindHint::new(name, rect, response),
             keymap_system,
@@ -183,15 +212,14 @@ pub enum HintPart<'a> {
     Labels(&'a [&'a str]),
 }
 
-
 fn hint_is_hovered(ui: &Ui, hint_layer: egui::LayerId, response: &Response) -> bool {
     let ctx = ui.ctx();
     ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| {
         (response.rect.contains(p)
             && ctx
-            .layer_id_at(p)
-            .is_none_or(|top| top == response.layer_id || top == hint_layer))
-        || response.dragged()
+                .layer_id_at(p)
+                .is_none_or(|top| top == response.layer_id || top == hint_layer))
+            || response.dragged()
     })
 }
 
@@ -206,11 +234,20 @@ fn paint_hint(
     parts: &[HintPart],
     bg: Option<Color32>,
 ) {
-    let mm = |b: bool| if b { egui::Align::Min } else { egui::Align::Max };
+    let mm = |b: bool| {
+        if b {
+            egui::Align::Min
+        } else {
+            egui::Align::Max
+        }
+    };
     let (corner, dir, pivot) = match placement {
         ExtensionCorner::Interior(c) => (
             c,
-            egui::vec2(if c.is_left() { 1.0 } else { -1.0 }, if c.is_top() { 1.0 } else { -1.0 }),
+            egui::vec2(
+                if c.is_left() { 1.0 } else { -1.0 },
+                if c.is_top() { 1.0 } else { -1.0 },
+            ),
             egui::Align2([mm(c.is_left()), mm(c.is_top())]),
         ),
         ExtensionCorner::Exterior(c, ExtensionAxis::Vertical) => (
@@ -327,7 +364,18 @@ impl<'a> KeybindHintList<'a> {
     }
 
     pub fn show(self, ui: &Ui, keymaps: &KeymapSystem) {
-        let Self { items, rect, response, placement, gap, always, require_active, scale, invert_visibility, bg } = self;
+        let Self {
+            items,
+            rect,
+            response,
+            placement,
+            gap,
+            always,
+            require_active,
+            scale,
+            invert_visibility,
+            bg,
+        } = self;
 
         let id = Id::unique((
             "keybind_hint_list",
@@ -347,7 +395,9 @@ impl<'a> KeybindHintList<'a> {
             return;
         }
         if require_active
-            && !items.iter().any(|i| matches!(i, HintItem::Bind(n) if keymaps.is_active(n)))
+            && !items
+                .iter()
+                .any(|i| matches!(i, HintItem::Bind(n) if keymaps.is_active(n)))
         {
             return;
         }
@@ -384,7 +434,10 @@ impl<'a> KeybindHintListWidget<'a> {
         response: &'a Response,
         keymap_system: &'a KeymapSystem,
     ) -> Self {
-        Self { inner: KeybindHintList::new(items, rect, response), keymap_system }
+        Self {
+            inner: KeybindHintList::new(items, rect, response),
+            keymap_system,
+        }
     }
 
     pub fn placement(mut self, placement: ExtensionCorner) -> Self {
@@ -416,8 +469,3 @@ impl Widget for KeybindHintListWidget<'_> {
         r
     }
 }
-
-
-
-
-

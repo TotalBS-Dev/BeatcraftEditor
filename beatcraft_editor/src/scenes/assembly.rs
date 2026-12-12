@@ -1,19 +1,22 @@
+use crate::data::mesh::{MaterialTypeExt, ShaderStyleExt};
 use crate::editor::{RoutineAction, WorkingRenameKey};
 use crate::light_mesh::{self, BloomfogStyleExt, Part};
 use crate::renaming::light_mesh::rehash;
-use beatcraft_renderlib::mesh::{BillboardData, ShaderSettingsData, BloomfogStyle};
-use beatcraft_renderlib::shader_data::{InstanceData, MaterialType, ShaderStyle};
 use crate::render::{GridType, HandleDrawCall, MeshDrawCall, PointDrawCall};
 use crate::ui_elements::*;
 use crate::widgets::TextInput;
-use crate::{editor, App, RefDuper, UnsafeMutRef, BUTTON_ROW_HEIGHT, D_ARROW, R_ARROW, SMALL_R_ARROW, SMALL_X};
+use crate::{
+    App, BUTTON_ROW_HEIGHT, D_ARROW, R_ARROW, RefDuper, SMALL_R_ARROW, SMALL_X, UnsafeMutRef,
+    editor,
+};
+use beatcraft_renderlib::mesh::{BillboardData, BloomfogStyle, ShaderSettingsData};
+use beatcraft_renderlib::shader_data::{InstanceData, MaterialType, ShaderStyle};
 use eframe::glow;
 use egui::Ui;
 use glam::{Mat4, Quat, Vec3, Vec4};
 use indexmap::IndexMap;
 use indexmap::map::MutableKeys;
 use std::sync::mpsc;
-use crate::data::mesh::{MaterialTypeExt, ShaderStyleExt};
 
 pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
     let rd = RefDuper;
@@ -44,7 +47,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     toggles.placements = !toggles.placements;
                 }
                 ui.label(self2.data.locale.get("placements"));
-            }
+            },
         );
 
         if !toggles.placements {
@@ -63,7 +66,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         if ui.button(icon).clicked() {
                             pt_collapsed.0[0] = !pt_collapsed.0[0];
                         }
-    
+
                         egui::ComboBox::from_id_salt(egui::Id::unique("placement_part").with(pi))
                             .selected_text(placement.part.as_str())
                             .width(w - ui.spacing().item_spacing.x * 2. - 50.)
@@ -76,11 +79,11 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                     );
                                 }
                             });
-    
+
                         if ui.button(SMALL_X).clicked() {
                             to_remove = Some(pi);
                         }
-                    }
+                    },
                 );
 
                 if !pt_collapsed.0[0] {
@@ -91,11 +94,14 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         egui::Layout::left_to_right(egui::Align::Min),
                         |ui| {
                             ui.label(self2.data.locale.get("position"));
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |_ui| {
-                                // if ui.button("Paste").clicked() { /* TODO */ }
-                                // if ui.button("Copy").clicked() { /* TODO */ }
-                            });
-                        }
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |_ui| {
+                                    // if ui.button("Paste").clicked() { /* TODO */ }
+                                    // if ui.button("Copy").clicked() { /* TODO */ }
+                                },
+                            );
+                        },
                     );
                     vec3_row(
                         ui,
@@ -118,11 +124,14 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         egui::Layout::left_to_right(egui::Align::Min),
                         |ui| {
                             ui.label(self2.data.locale.get("rotation"));
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |_ui| {
-                                // if ui.button("Paste").clicked() { /* TODO */ }
-                                // if ui.button("Copy").clicked() { /* TODO */ }
-                            });
-                        }
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |_ui| {
+                                    // if ui.button("Paste").clicked() { /* TODO */ }
+                                    // if ui.button("Copy").clicked() { /* TODO */ }
+                                },
+                            );
+                        },
                     );
                     quat_row(
                         ui,
@@ -146,17 +155,20 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         egui::Layout::left_to_right(egui::Align::Min),
                         |ui| {
                             ui.label(self2.data.locale.get("scale"));
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |_ui| {
-                                // if ui.button("Paste").clicked() { /* TODO */ }
-                                // if ui.button("Copy").clicked() { /* TODO */ }
-                                // TODO: re-add lock system when it works
-                                // correctly
-                                // let lock_icon = if pt_collapsed.0[2] { "[#]" } else { "[ ]" };
-                                // if ui.button(lock_icon).clicked() {
-                                //     pt_collapsed.0[2] = !pt_collapsed.0[2];
-                                // }
-                            });
-                        }
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |_ui| {
+                                    // if ui.button("Paste").clicked() { /* TODO */ }
+                                    // if ui.button("Copy").clicked() { /* TODO */ }
+                                    // TODO: re-add lock system when it works
+                                    // correctly
+                                    // let lock_icon = if pt_collapsed.0[2] { "[#]" } else { "[ ]" };
+                                    // if ui.button(lock_icon).clicked() {
+                                    //     pt_collapsed.0[2] = !pt_collapsed.0[2];
+                                    // }
+                                },
+                            );
+                        },
                     );
                     vec3_row(
                         ui,
@@ -330,7 +342,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                             }
                         }
                     }
-                    
+
                     if remove_settings {
                         placement.shader_settings = None;
                         self3.rebuild_meshes(gl);
@@ -345,7 +357,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                 pt_collapsed.0[1] = !pt_collapsed.0[1];
                             }
                             ui.label(self2.data.locale.get("remap-data"));
-                        }
+                        },
                     );
 
                     if !pt_collapsed.0[1] {
@@ -358,13 +370,19 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                 egui::Layout::left_to_right(egui::Align::Min),
                                 |ui| {
                                     let fw = (w - ui.spacing().item_spacing.x * 3. - 34.) / 2.;
-                                    ui.add_sized([fw, BUTTON_ROW_HEIGHT], egui::TextEdit::singleline(from));
+                                    ui.add_sized(
+                                        [fw, BUTTON_ROW_HEIGHT],
+                                        egui::TextEdit::singleline(from),
+                                    );
                                     ui.label(SMALL_R_ARROW);
-                                    ui.add_sized([fw, BUTTON_ROW_HEIGHT], egui::TextEdit::singleline(to));
+                                    ui.add_sized(
+                                        [fw, BUTTON_ROW_HEIGHT],
+                                        egui::TextEdit::singleline(to),
+                                    );
                                     if ui.button(SMALL_X).clicked() {
                                         remap_to_remove = Some(ri);
                                     }
-                                }
+                                },
                             );
                             if f != *from || t != *to {
                                 self3.rebuild_meshes(gl);
@@ -430,7 +448,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     toggles.data = !toggles.data;
                 }
                 ui.label(self2.data.locale.get("data"));
-            }
+            },
         );
 
         if !toggles.data {
@@ -440,46 +458,51 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 let entry = mesh.data.data.get_mut(key).unwrap();
                 let di_collapsed = toggles.datas.entry(di).or_insert(true);
 
-                if ui.allocate_ui_with_layout(
-                    [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
-                    egui::Layout::left_to_right(egui::Align::Min),
-                    |ui| {
-                        let icon = if *di_collapsed { R_ARROW } else { D_ARROW };
-                        if ui.button(icon).clicked() {
-                            *di_collapsed = !*di_collapsed;
-                        }
-                        let mut name = key.clone();
-                        if let WorkingRenameKey::DataTag(ref name2) = self2.state.ui.working_key
-                            && *name2 == name
-                        {
-                            name = self2.state.ui.working_name.take().unwrap_or(name);
-                        }
-                        if ui
-                            .add_sized(
-                                [w - ui.spacing().item_spacing.x * 2. - 50., BUTTON_ROW_HEIGHT],
-                                egui::TextEdit::singleline(&mut name),
-                            )
-                            .changed()
-                        {
-                            let _ = self3.rename(editor::Rename::DataTag {
-                                view_id: self3.get_current_mesh_id().unwrap().to_string(),
-                                swap: editor::DataSwap {
-                                    from: key.clone(),
-                                    to: name,
-                                },
-                            });
-                            self3.state.ui.working_key = WorkingRenameKey::None;
-                            return true;
-                        }
-                        if name != *key {
-                            self2.state.ui.working_key = WorkingRenameKey::DataTag(key.clone());
-                            self2.state.ui.working_name = Some(name);
-                        }
-                        if ui.button(SMALL_X).clicked() {
-                            data_to_remove = Some(key.clone());
-                        }
-                        false
-                    })
+                if ui
+                    .allocate_ui_with_layout(
+                        [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
+                        egui::Layout::left_to_right(egui::Align::Min),
+                        |ui| {
+                            let icon = if *di_collapsed { R_ARROW } else { D_ARROW };
+                            if ui.button(icon).clicked() {
+                                *di_collapsed = !*di_collapsed;
+                            }
+                            let mut name = key.clone();
+                            if let WorkingRenameKey::DataTag(ref name2) = self2.state.ui.working_key
+                                && *name2 == name
+                            {
+                                name = self2.state.ui.working_name.take().unwrap_or(name);
+                            }
+                            if ui
+                                .add_sized(
+                                    [
+                                        w - ui.spacing().item_spacing.x * 2. - 50.,
+                                        BUTTON_ROW_HEIGHT,
+                                    ],
+                                    egui::TextEdit::singleline(&mut name),
+                                )
+                                .changed()
+                            {
+                                let _ = self3.rename(editor::Rename::DataTag {
+                                    view_id: self3.get_current_mesh_id().unwrap().to_string(),
+                                    swap: editor::DataSwap {
+                                        from: key.clone(),
+                                        to: name,
+                                    },
+                                });
+                                self3.state.ui.working_key = WorkingRenameKey::None;
+                                return true;
+                            }
+                            if name != *key {
+                                self2.state.ui.working_key = WorkingRenameKey::DataTag(key.clone());
+                                self2.state.ui.working_name = Some(name);
+                            }
+                            if ui.button(SMALL_X).clicked() {
+                                data_to_remove = Some(key.clone());
+                            }
+                            false
+                        },
+                    )
                     .inner
                 {
                     break;
@@ -532,8 +555,8 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         |ui| {
                             ui.label(self2.data.locale.get("texture"));
                             let mut current = entry.texture;
-                            let resp =
-                                ui.add(egui::DragValue::new(&mut current).range(0..=255u8).speed(1));
+                            let resp = ui
+                                .add(egui::DragValue::new(&mut current).range(0..=255u8).speed(1));
                             if resp.changed() {
                                 self3.add_history(editor::HistoryEntry::MeshMeta(
                                     mesh2.data.snapshot_mesh_meta(
@@ -543,7 +566,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                 entry.texture = current;
                                 self3.rebuild_meshes(gl);
                             }
-                        }
+                        },
                     );
                 }
 
@@ -589,7 +612,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     toggles.textures = !toggles.textures;
                 }
                 ui.label(self2.data.locale.get("textures"));
-            }
+            },
         );
 
         if !toggles.textures {
@@ -602,7 +625,10 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     egui::Layout::left_to_right(egui::Align::Min),
                     |ui| {
                         ui.label(key);
-                        ui.add_sized([w - 83., BUTTON_ROW_HEIGHT], egui::TextEdit::singleline(val));
+                        ui.add_sized(
+                            [w - 83., BUTTON_ROW_HEIGHT],
+                            egui::TextEdit::singleline(val),
+                        );
                         if ui
                             .button(if self2.render.renderer.texture_paths.contains_key(val) {
                                 "R"
@@ -636,7 +662,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         if ui.button(SMALL_X).clicked() {
                             tex_to_remove = Some(key.clone());
                         }
-                    }
+                    },
                 );
             }
 
@@ -669,7 +695,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     toggles.settings = !toggles.settings;
                 }
                 ui.label(self2.data.locale.get("label-render-settings"));
-            }
+            },
         );
 
         if !toggles.settings {
@@ -708,7 +734,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                             self2.data.locale.get("setting-solid"),
                         )
                     });
-                }
+                },
             );
             egui::ComboBox::from_id_salt("bloomfog_style")
                 .selected_text(mesh.data.bloomfog_style.label(&mut self2.data.locale))
@@ -737,7 +763,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     toggles.credits = !toggles.credits;
                 }
                 ui.label(self2.data.locale.get("credits"));
-            }
+            },
         );
 
         if !toggles.credits {
@@ -754,7 +780,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         if ui.button(SMALL_X).clicked() {
                             to_remove = Some(ci);
                         }
-                    }
+                    },
                 );
             }
             if let Some(i) = to_remove {
@@ -785,7 +811,10 @@ pub fn draw_assembly_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             if ui
                 .horizontal(|ui| {
                     let mut new_name = None;
-                    ui.add_sized([w - 24., BUTTON_ROW_HEIGHT], TextInput::new(name, &mut new_name));
+                    ui.add_sized(
+                        [w - 24., BUTTON_ROW_HEIGHT],
+                        TextInput::new(name, &mut new_name),
+                    );
                     if let Some(new_name) = new_name {
                         let _ = s2.rename(editor::Rename::Part {
                             view_id: s2.get_current_mesh_id().unwrap().to_string(),

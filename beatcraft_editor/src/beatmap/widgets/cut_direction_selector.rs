@@ -1,3 +1,4 @@
+use crate::BUTTON_ROW_HEIGHT;
 use crate::beatmap::widgets::angle_dial::AngleDial;
 use crate::keymap::KeymapSystem;
 use crate::widgets::keybind_hint::{Corner, ExtensionCorner, KeybindHint};
@@ -5,13 +6,9 @@ use crate::widgets::toggle::ToggleSwitch;
 use beatmap_core::beatmap::CutDirectionExt as _;
 use bs_mapping_data::CutDirection;
 use egui::{Color32, ImageSource, Response, Ui, Widget};
-use crate::BUTTON_ROW_HEIGHT;
 
-pub static ARROW: ImageSource =
-    egui::include_image!("../../assets/textures/svg/cut_dir_arrow.svg");
-pub static DOT: ImageSource =
-    egui::include_image!("../../assets/textures/svg/cut_dir_dot.svg");
-
+pub static ARROW: ImageSource = egui::include_image!("../../assets/textures/svg/cut_dir_arrow.svg");
+pub static DOT: ImageSource = egui::include_image!("../../assets/textures/svg/cut_dir_dot.svg");
 
 trait CutDirectionExt {
     fn iter_grid() -> impl Iterator<Item = CutDirection>;
@@ -20,12 +17,19 @@ trait CutDirectionExt {
 }
 
 impl CutDirectionExt for CutDirection {
-    fn iter_grid() -> impl Iterator<Item=CutDirection> {
+    fn iter_grid() -> impl Iterator<Item = CutDirection> {
         [
-            Self::UpLeft,   Self::Up,   Self::UpRight,
-            Self::Left,     Self::Dot,  Self::Right,
-            Self::DownLeft, Self::Down, Self::DownRight,
-        ].into_iter()
+            Self::UpLeft,
+            Self::Up,
+            Self::UpRight,
+            Self::Left,
+            Self::Dot,
+            Self::Right,
+            Self::DownLeft,
+            Self::Down,
+            Self::DownRight,
+        ]
+        .into_iter()
     }
     fn tex(&self) -> (ImageSource<'_>, f32) {
         match self {
@@ -140,11 +144,7 @@ impl<'c> CutDirectionSelector<'c> {
             let row = i / 3;
             let col = i % 3;
 
-            let pos = origin
-                + egui::vec2(
-                col as f32 * (w3 + padding),
-                row as f32 * (w3 + padding),
-            );
+            let pos = origin + egui::vec2(col as f32 * (w3 + padding), row as f32 * (w3 + padding));
 
             let rect = egui::Rect::from_min_size(pos, egui::Vec2::splat(w3));
 
@@ -217,44 +217,51 @@ impl<'c> CutDirectionSelector<'c> {
 
                 let mut ignored = 0f32;
                 let dial_resp = ui.add_enabled_ui(*self.use_cut_offset, |ui| {
-                    let mut dial = AngleDial::new(if *self.use_cut_offset { cut_offset } else { &mut ignored }, &[
-                        (-22.5, 10., Color32::LIGHT_GRAY),
-                        (-20., 5., Color32::GRAY),
-                        (-15., 5., Color32::GRAY),
-                        (-10., 5., Color32::GRAY),
-                        (-5., 5., Color32::GRAY),
-                        (0., 10., Color32::LIGHT_GRAY),
-                        (5., 5., Color32::GRAY),
-                        (10., 5., Color32::GRAY),
-                        (15., 5., Color32::GRAY),
-                        (20., 5., Color32::GRAY),
-                        (22.5, 10., Color32::LIGHT_GRAY),
-                        (25., 5., Color32::GRAY),
-                        (-25., 5., Color32::GRAY),
-                        (30., 5., Color32::GRAY),
-                        (-30., 5., Color32::GRAY),
-                        (35., 5., Color32::GRAY),
-                        (-35., 5., Color32::GRAY),
-                        (40., 5., Color32::GRAY),
-                        (-40., 5., Color32::GRAY),
-                        (45., 10., Color32::LIGHT_GRAY),
-                        (-45., 10., Color32::LIGHT_GRAY),
-                        (90., 10., Color32::GRAY),
-                        (-90., 10., Color32::GRAY),
-                        (135., 10., Color32::GRAY),
-                        (-135., 10., Color32::GRAY),
-                        (180., 10., Color32::GRAY),
-                        (45. + 22.5, 5., Color32::DARK_GRAY),
-                        (90. + 22.5, 5., Color32::DARK_GRAY),
-                        (-90. + 22.5, 5., Color32::DARK_GRAY),
-                        (135. + 22.5, 5., Color32::DARK_GRAY),
-                        (-135. + 22.5, 5., Color32::DARK_GRAY),
-                        (180. + 22.5, 5., Color32::DARK_GRAY),
-                    ])
-                        .zero_angle(-90.)
-                        .line_length(0.5)
-                        .line(true)
-                        .arc(-45., 45.);
+                    let mut dial = AngleDial::new(
+                        if *self.use_cut_offset {
+                            cut_offset
+                        } else {
+                            &mut ignored
+                        },
+                        &[
+                            (-22.5, 10., Color32::LIGHT_GRAY),
+                            (-20., 5., Color32::GRAY),
+                            (-15., 5., Color32::GRAY),
+                            (-10., 5., Color32::GRAY),
+                            (-5., 5., Color32::GRAY),
+                            (0., 10., Color32::LIGHT_GRAY),
+                            (5., 5., Color32::GRAY),
+                            (10., 5., Color32::GRAY),
+                            (15., 5., Color32::GRAY),
+                            (20., 5., Color32::GRAY),
+                            (22.5, 10., Color32::LIGHT_GRAY),
+                            (25., 5., Color32::GRAY),
+                            (-25., 5., Color32::GRAY),
+                            (30., 5., Color32::GRAY),
+                            (-30., 5., Color32::GRAY),
+                            (35., 5., Color32::GRAY),
+                            (-35., 5., Color32::GRAY),
+                            (40., 5., Color32::GRAY),
+                            (-40., 5., Color32::GRAY),
+                            (45., 10., Color32::LIGHT_GRAY),
+                            (-45., 10., Color32::LIGHT_GRAY),
+                            (90., 10., Color32::GRAY),
+                            (-90., 10., Color32::GRAY),
+                            (135., 10., Color32::GRAY),
+                            (-135., 10., Color32::GRAY),
+                            (180., 10., Color32::GRAY),
+                            (45. + 22.5, 5., Color32::DARK_GRAY),
+                            (90. + 22.5, 5., Color32::DARK_GRAY),
+                            (-90. + 22.5, 5., Color32::DARK_GRAY),
+                            (135. + 22.5, 5., Color32::DARK_GRAY),
+                            (-135. + 22.5, 5., Color32::DARK_GRAY),
+                            (180. + 22.5, 5., Color32::DARK_GRAY),
+                        ],
+                    )
+                    .zero_angle(-90.)
+                    .line_length(0.5)
+                    .line(true)
+                    .arc(-45., 45.);
 
                     if let Some(img) = self.image.clone() {
                         dial = dial.image(img);
@@ -273,9 +280,7 @@ impl<'c> CutDirectionSelector<'c> {
 
         Some(panel.inner.union(panel.response))
     }
-
 }
-
 
 impl<'c> Widget for CutDirectionSelector<'c> {
     fn ui(mut self, ui: &mut Ui) -> Response {
@@ -284,17 +289,20 @@ impl<'c> Widget for CutDirectionSelector<'c> {
 
         let size = ui.available_size();
         let width = size.x.min(size.y);
-        let height = if self.cut_offset.is_some() { width / 2. } else { width };
+        let height = if self.cut_offset.is_some() {
+            width / 2.
+        } else {
+            width
+        };
 
         let (dims, layout) = match self.layout {
             SelectorLayout::Horizontal => (
                 [width, height],
                 egui::Layout::left_to_right(egui::Align::Center),
             ),
-            SelectorLayout::Vertical => (
-                [height, width],
-                egui::Layout::top_down(egui::Align::Center),
-            ),
+            SelectorLayout::Vertical => {
+                ([height, width], egui::Layout::top_down(egui::Align::Center))
+            }
         };
 
         let res = ui
@@ -305,7 +313,9 @@ impl<'c> Widget for CutDirectionSelector<'c> {
                 if self.cut_offset.is_some()
                     && let Some(mut r) = self.draw_rotation_panel(ui)
                 {
-                    if !*self.use_cut_offset && let Some(dt) = self.on_disable_hover_text.as_deref() {
+                    if !*self.use_cut_offset
+                        && let Some(dt) = self.on_disable_hover_text.as_deref()
+                    {
                         r = r.on_hover_text(dt);
                     }
                     hover = merge(hover.take(), r);
@@ -323,7 +333,3 @@ impl<'c> Widget for CutDirectionSelector<'c> {
         }
     }
 }
-
-
-
-

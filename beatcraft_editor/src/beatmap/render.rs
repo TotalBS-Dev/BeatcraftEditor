@@ -2,8 +2,8 @@ use eframe::glow::{self, HasContext};
 use glam::{FloatExt, Mat4, Vec2};
 
 use crate::DB_RENDER;
-use beatcraft_audiolib::{Audio, NativeOpenAL};
 use crate::render::Renderer;
+use beatcraft_audiolib::{Audio, NativeOpenAL};
 
 const SPECTROGRAM_MIN_ZOOM: f32 = 0.01;
 

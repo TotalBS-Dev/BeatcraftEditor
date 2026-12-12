@@ -1,3 +1,12 @@
+use chrono::SubsecRound;
+use clap::Parser;
+#[cfg(feature = "mesh-editor")]
+use eframe::glow::{self, HasContext};
+use egui::Frame;
+use egui::{Align2, Color32, Context, Id, ImageSource, Layout, RawInput, ScrollArea, Ui};
+use fluent_templates::LanguageIdentifier;
+#[cfg(feature = "mesh-editor")]
+use indexmap::IndexMap;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs;
@@ -6,42 +15,32 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 #[cfg(feature = "mesh-editor")]
 use std::sync::mpsc;
-use chrono::SubsecRound;
-use clap::Parser;
-#[cfg(feature = "mesh-editor")]
-use eframe::glow::{self, HasContext};
-use egui::{Align2, Color32, Context, Id, ImageSource, Layout, RawInput, ScrollArea, Ui};
-use egui::Frame;
-use fluent_templates::LanguageIdentifier;
-#[cfg(feature = "mesh-editor")]
-use indexmap::IndexMap;
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
 use self::config::{AppData, LocaleCache, RawAppData, RecentProject};
 use self::editor::{
-    App, MINECRAFT_F, SOURCE_CODE_F, Selection, SettingsPage,
-    SettingsScreen, UiState, setup_fonts,
+    App, MINECRAFT_F, SOURCE_CODE_F, Selection, SettingsPage, SettingsScreen, UiState, setup_fonts,
 };
 #[cfg(feature = "mesh-editor")]
 use self::editor::{CreateEnv, RoutineAction, ViewStyle};
-use fluent_templates::fluent_bundle::FluentValue;
-#[cfg(feature = "mesh-editor")]
-use widgets::math_values::MathDragValue;
 #[cfg(any(not(feature = "mesh-editor"), not(feature = "mapper")))]
 use crate::config::ProjectKind;
 use crate::keymap::KeymapSystem;
+use fluent_templates::fluent_bundle::FluentValue;
+#[cfg(feature = "mesh-editor")]
+use widgets::math_values::MathDragValue;
 
 pub mod config;
 pub mod data;
 pub mod editor;
+pub mod keymap;
 pub mod light_mesh;
 pub mod math_interpreter;
 pub mod renaming;
 pub mod render;
 pub mod ui_elements;
 pub mod widgets;
-pub mod keymap;
 
 #[cfg(feature = "mapper")]
 pub mod beatmap;
@@ -71,8 +70,7 @@ pub static ENVIRONMENT_EDITOR_ICON: ImageSource =
     egui::include_image!("assets/textures/environment_editor.png");
 pub static SABER_EDITOR_ICON: ImageSource =
     egui::include_image!("assets/textures/saber_editor.png");
-pub static NOTE_EDITOR_ICON: ImageSource =
-    egui::include_image!("assets/textures/note_editor.png");
+pub static NOTE_EDITOR_ICON: ImageSource = egui::include_image!("assets/textures/note_editor.png");
 pub static BEATMAP_EDITOR_ICON: ImageSource =
     egui::include_image!("assets/textures/beatmap_editor.png");
 
@@ -153,7 +151,7 @@ unsafe impl<T> Sync for UnsafeMutRef<T> {}
 pub struct RefDuper;
 
 impl RefDuper {
-    /// Detaches a reference from it's owner, allowing
+    /// Detaches a reference from its owner, allowing
     /// mutable references to exist simultaneously
     /// SAFETY: attaches the lifetime to self for
     /// the illusion of safety
@@ -161,7 +159,7 @@ impl RefDuper {
         unsafe { &*(t as *const T) }
     }
 
-    /// Detaches a mutable reference from it's owner, allowing
+    /// Detaches a mutable reference from its owner, allowing
     /// more references to be created
     /// SAFETY: attaches the lifetime to self for
     /// the illusion of safety
@@ -185,7 +183,11 @@ pub trait ContextScrollExt {
 impl ContextScrollExt for egui::Context {
     fn raw_scroll_delta(&self) -> egui::Vec2 {
         self.input(|i| {
-            let line_speed = if cfg!(target_arch = "wasm32") { 8. } else { 40. };
+            let line_speed = if cfg!(target_arch = "wasm32") {
+                8.
+            } else {
+                40.
+            };
             let page_height = i.content_rect().height();
 
             i.events
@@ -306,7 +308,9 @@ impl App {
         self.audio_system.remove_dead_audio();
         self.state.ui = UiState::default();
         #[cfg(feature = "mapper")]
-        { self.map_editor.map = None; }
+        {
+            self.map_editor.map = None;
+        }
         self.editor.hovered = None;
         self.editor.mesh = None;
         self.editor.part = None;
@@ -322,7 +326,9 @@ impl App {
         self.assembly.handles.clear();
         self.selection = Selection::None;
         #[cfg(feature = "mesh-editor")]
-        { self.mode = editor::EditorMode::View; }
+        {
+            self.mode = editor::EditorMode::View;
+        }
         self.context = editor::EditorContext::None;
         self.history.clear();
         self.rebuild_meshes(&gl);
@@ -1219,28 +1225,34 @@ impl App {
             .exact_size(25.)
             .show(ui, |ui| {
                 ui.allocate_exact_size(ui.available_size(), egui::Sense::empty());
-            // ui.horizontal(|ui| {
-            //     let display = match self.mode {
-            //         editor::EditorMode::View =>
-            //             " View       | [Ctrl+S] Save session",
-            //         editor::EditorMode::Assembly =>
-            //             " Assembly   | [Ctrl+S] Save mesh | [E]dit parts | [I] View ",
-            //         editor::EditorMode::Edit =>
-            //             " Edit part  | [Ctrl+S] Save mesh | [E] Assembly | [I] View | [C]reate vertex | [N] Add/Remove tris | [R]ewind triangles",
-            //     };
-            //     ui.label(display);
-            //     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            //         ui.label("[F] Vfx | [W]ireframe | [G]rid | [V]ertices \u{0}")
-            //     });
-            // });
-        });
+                // ui.horizontal(|ui| {
+                //     let display = match self.mode {
+                //         editor::EditorMode::View =>
+                //             " View       | [Ctrl+S] Save session",
+                //         editor::EditorMode::Assembly =>
+                //             " Assembly   | [Ctrl+S] Save mesh | [E]dit parts | [I] View ",
+                //         editor::EditorMode::Edit =>
+                //             " Edit part  | [Ctrl+S] Save mesh | [E] Assembly | [I] View | [C]reate vertex | [N] Add/Remove tris | [R]ewind triangles",
+                //     };
+                //     ui.label(display);
+                //     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                //         ui.label("[F] Vfx | [W]ireframe | [G]rid | [V]ertices \u{0}")
+                //     });
+                // });
+            });
 
         egui::Panel::left("left_panel")
-            .frame(Frame::side_top_panel(ui.style()).inner_margin(egui::Margin { left: 5, right: 0, top: 5, bottom: 5 }))
+            .frame(
+                Frame::side_top_panel(ui.style()).inner_margin(egui::Margin {
+                    left: 5,
+                    right: 0,
+                    top: 5,
+                    bottom: 5,
+                }),
+            )
             .exact_size(300.)
             .resizable(false)
             .show(ui, |ui| {
-
                 const H_SMALL: f32 = 58.;
                 const H_LARGE: f32 = 91.;
 
@@ -1265,36 +1277,36 @@ impl App {
                                             ui.allocate_ui_with_layout(
                                                 ui.available_size(),
                                                 egui::Layout::top_down(egui::Align::Min),
-                                                |ui| {
-                                                    match self.mode {
-                                                        editor::EditorMode::View => {
-                                                            self.data.keymaps.push_ctx("view");
-                                                            scenes::view::draw_view_left(self, ui, gl);
-                                                            self.data.keymaps.remove_ctx("view");
-                                                        }
-                                                        editor::EditorMode::Assembly => {
-                                                            self.data.keymaps.push_ctx("assembly");
-                                                            scenes::assembly::draw_assembly_left(self, ui, gl);
-                                                            self.data.keymaps.remove_ctx("assembly");
-                                                        }
-                                                        editor::EditorMode::Edit => {
-                                                            self.data.keymaps.push_ctx("part");
-                                                            scenes::edit::draw_edit_left(self, ui, gl);
-                                                            self.data.keymaps.remove_ctx("part");
-                                                        }
+                                                |ui| match self.mode {
+                                                    editor::EditorMode::View => {
+                                                        self.data.keymaps.push_ctx("view");
+                                                        scenes::view::draw_view_left(self, ui, gl);
+                                                        self.data.keymaps.remove_ctx("view");
                                                     }
-                                                }
+                                                    editor::EditorMode::Assembly => {
+                                                        self.data.keymaps.push_ctx("assembly");
+                                                        scenes::assembly::draw_assembly_left(
+                                                            self, ui, gl,
+                                                        );
+                                                        self.data.keymaps.remove_ctx("assembly");
+                                                    }
+                                                    editor::EditorMode::Edit => {
+                                                        self.data.keymaps.push_ctx("part");
+                                                        scenes::edit::draw_edit_left(self, ui, gl);
+                                                        self.data.keymaps.remove_ctx("part");
+                                                    }
+                                                },
                                             );
-                                        }
+                                        },
                                     );
-
                                 });
                         },
                     );
 
                     ui.allocate_ui_with_layout(
                         ui.available_size(),
-                        egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                        egui::Layout::bottom_up(egui::Align::Min),
+                        |ui| {
                             ui.add_space(10.);
                             egui::ScrollArea::horizontal().show(ui, |ui| {
                                 ui.allocate_ui_with_layout(
@@ -1311,17 +1323,20 @@ impl App {
                                         vars.insert("z".to_string(), target.z);
                                         ui.add_sized(
                                             [width, BUTTON_ROW_HEIGHT],
-                                            MathDragValue::new(&mut target.x, &mut vars).speed(0.01),
+                                            MathDragValue::new(&mut target.x, &mut vars)
+                                                .speed(0.01),
                                         );
                                         ui.add_sized(
                                             [width, BUTTON_ROW_HEIGHT],
-                                            MathDragValue::new(&mut target.y, &mut vars).speed(0.01),
+                                            MathDragValue::new(&mut target.y, &mut vars)
+                                                .speed(0.01),
                                         );
                                         ui.add_sized(
                                             [width, BUTTON_ROW_HEIGHT],
-                                            MathDragValue::new(&mut target.z, &mut vars).speed(0.01),
+                                            MathDragValue::new(&mut target.z, &mut vars)
+                                                .speed(0.01),
                                         );
-                                    }
+                                    },
                                 );
                                 ui.label(self.data.locale.get("camera-pivot"));
                                 if h > H_SMALL + 0.01 {
@@ -1348,7 +1363,8 @@ impl App {
                                 }
                                 ui.separator();
                             });
-                    });
+                        },
+                    );
                 });
             });
 

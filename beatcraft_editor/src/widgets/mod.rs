@@ -1,10 +1,10 @@
 use egui::emath::TSTransform;
 use egui::{Color32, Image, ImageSource, Response, Sense, Stroke, StrokeKind, Ui, Vec2, Widget};
 
-pub mod toggle;
-pub mod keybind_hint;
 pub mod bar_slider;
+pub mod keybind_hint;
 pub mod math_values;
+pub mod toggle;
 
 pub struct TextInput<'a, 'b> {
     hint_text: &'a str,
@@ -46,7 +46,6 @@ impl<'a, 'b> Widget for TextInput<'a, 'b> {
         edit_response
     }
 }
-
 
 pub struct ImageCard<'a> {
     image: ImageSource<'a>,
@@ -98,7 +97,6 @@ impl<'a> ImageCard<'a> {
         self.show_border = show;
         self
     }
-
 }
 
 impl Widget for ImageCard<'_> {
@@ -153,7 +151,9 @@ impl Widget for ImageCard<'_> {
                 .corner_radius(corner_radius)
                 .paint_at(ui, rect);
 
-            if let Some(hover_image) = hover_image && t > 0.0 {
+            if let Some(hover_image) = hover_image
+                && t > 0.0
+            {
                 Image::new(hover_image)
                     .corner_radius(corner_radius)
                     .tint(Color32::WHITE.gamma_multiply(t))

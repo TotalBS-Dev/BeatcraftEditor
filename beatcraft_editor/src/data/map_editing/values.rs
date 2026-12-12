@@ -87,7 +87,7 @@ pub enum OptVec2Value {
     #[serde(rename = "ref")]
     Reference(String),
     #[serde(untagged)]
-    Vec2(OptVec2)
+    Vec2(OptVec2),
 }
 
 impl Default for OptVec2Value {
@@ -101,7 +101,7 @@ pub enum OptVec3Value {
     #[serde(rename = "ref")]
     Reference(String),
     #[serde(untagged)]
-    Vec3(OptVec3)
+    Vec3(OptVec3),
 }
 
 impl Default for OptVec3Value {
@@ -115,7 +115,7 @@ pub enum OptVec4Value {
     #[serde(rename = "ref")]
     Reference(String),
     #[serde(untagged)]
-    Vec4(OptVec4)
+    Vec4(OptVec4),
 }
 
 impl Default for OptVec4Value {
@@ -194,10 +194,10 @@ impl BoolValue {
                 lt.check(r)?;
                 match values.get(r) {
                     None => Err(ResolveError::MissingValue(r.to_string())),
-                    Some(v) => v.resolve(values, lt)
+                    Some(v) => v.resolve(values, lt),
                 }
             }
-            Self::Bool(b) => Ok(*b)
+            Self::Bool(b) => Ok(*b),
         }
     }
 }
@@ -217,7 +217,7 @@ impl OptionalBoolValue {
                 }
             }
             Self::Bool(b) => Ok(Some(*b)),
-            Self::None => Ok(None)
+            Self::None => Ok(None),
         }
     }
 }
@@ -293,7 +293,7 @@ impl ArcMidAnchorModeValue {
                     None => Err(ResolveError::MissingValue(r.to_string())),
                     Some(v) => v.resolve(values, lt),
                 }
-            },
+            }
             ArcMidAnchorModeValue::Mode(arc_mid_anchor_mode) => Ok(*arc_mid_anchor_mode),
         }
     }
@@ -483,7 +483,7 @@ impl From<Option<RotationVec3>> for OptVec3Value {
         match value {
             Some(RotationVec3::Vec3(v)) => Self::Vec3(v),
             Some(RotationVec3::Y(y)) => Self::Vec3(OptVec3([None, Some(y), None])),
-            None => Self::Vec3(OptVec3([None, None, None]))
+            None => Self::Vec3(OptVec3([None, None, None])),
         }
     }
 }
@@ -492,7 +492,7 @@ impl From<RotationVec3> for OptVec3Value {
     fn from(value: RotationVec3) -> Self {
         match value {
             RotationVec3::Vec3(v) => Self::Vec3(v),
-            RotationVec3::Y(y) => Self::Vec3(OptVec3([None, Some(y), None]))
+            RotationVec3::Y(y) => Self::Vec3(OptVec3([None, Some(y), None])),
         }
     }
 }
@@ -509,7 +509,9 @@ impl From<ColorVec4> for OptionalColorValue {
 impl From<Option<ColorVec4>> for OptionalColorValue {
     fn from(value: Option<ColorVec4>) -> Self {
         match value {
-            Some(ColorVec4::Vec4(v)) => Self::Rgba([v.x.into(), v.y.into(), v.z.into(), v.w.into()]),
+            Some(ColorVec4::Vec4(v)) => {
+                Self::Rgba([v.x.into(), v.y.into(), v.z.into(), v.w.into()])
+            }
             Some(ColorVec4::Vec3(v)) => Self::Rgb([v.x.into(), v.y.into(), v.z.into()]),
             None => Self::None,
         }

@@ -6,8 +6,9 @@ use rand::{RngExt, rngs::ThreadRng};
 use crate::data::map_editing::object_data::ObjectSource;
 use beatcraft_renderlib::shader_data::GameObjectInstanceData;
 
-
-use beatmap_core::beatmap::{Arc, BombNote, ChainNote, ColorNote, GameObject, ObjectProperties, Obstacle};
+use beatmap_core::beatmap::{
+    Arc, BombNote, ChainNote, ColorNote, GameObject, ObjectProperties, Obstacle,
+};
 
 pub trait GameObjectExt: GameObject<ObjectSource> {
     fn get_instance(
@@ -41,8 +42,11 @@ impl GameObjectExt for ColorNote<ObjectSource> {
         let ObjectProperties::ColorNote {
             dissolve,
             arrow_dissolve,
-        } = properties else { unreachable!() };
-        
+        } = properties
+        else {
+            unreachable!()
+        };
+
         GameObjectInstanceData::color_note(
             clipping_plane,
             model,
@@ -63,9 +67,9 @@ impl GameObjectExt for BombNote<ObjectSource> {
         color: Vec4,
         properties: ObjectProperties,
     ) -> GameObjectInstanceData {
-        let ObjectProperties::Bomb {
-            dissolve,
-        } = properties else { unreachable!() };
+        let ObjectProperties::Bomb { dissolve } = properties else {
+            unreachable!()
+        };
 
         GameObjectInstanceData::bomb_note(
             clipping_plane,
@@ -86,10 +90,9 @@ impl GameObjectExt for Obstacle<ObjectSource> {
         color: Vec4,
         properties: ObjectProperties,
     ) -> GameObjectInstanceData {
-        let ObjectProperties::Obstacle {
-            dissolve,
-            size,
-        } = properties else { unreachable!() };
+        let ObjectProperties::Obstacle { dissolve, size } = properties else {
+            unreachable!()
+        };
 
         GameObjectInstanceData::obstacle(
             clipping_plane,
@@ -108,10 +111,9 @@ impl GameObjectExt for Obstacle<ObjectSource> {
         properties: ObjectProperties,
         beat_distance: f32,
     ) -> GameObjectInstanceData {
-        let ObjectProperties::Obstacle {
-            dissolve,
-            size: _,
-        } = properties else { unreachable!() };
+        let ObjectProperties::Obstacle { dissolve, size: _ } = properties else {
+            unreachable!()
+        };
 
         GameObjectInstanceData::obstacle(
             clipping_plane,
@@ -119,7 +121,15 @@ impl GameObjectExt for Obstacle<ObjectSource> {
             color,
             dissolve,
             self.index,
-            Vec3::new(self.size.x, self.size.y, if self.noodle_logic { self.size.z } else { self.duration * beat_distance }),
+            Vec3::new(
+                self.size.x,
+                self.size.y,
+                if self.noodle_logic {
+                    self.size.z
+                } else {
+                    self.duration * beat_distance
+                },
+            ),
         )
     }
 }
@@ -158,9 +168,8 @@ impl GameObjectExt for ChainNote<ObjectSource> {
                 self.index,
                 Vec4::ZERO,
             ),
-            _ => unreachable!()
+            _ => unreachable!(),
         }
-        
     }
 }
 
@@ -172,7 +181,12 @@ impl GameObjectExt for Arc<ObjectSource> {
         color: Vec4,
         properties: ObjectProperties,
     ) -> GameObjectInstanceData {
-        let ObjectProperties::Arc { points, fade_cutoff, tail_rotation_offset } = properties else {
+        let ObjectProperties::Arc {
+            points,
+            fade_cutoff,
+            tail_rotation_offset,
+        } = properties
+        else {
             unreachable!()
         };
         let points = Self::transform_points(model, tail_rotation_offset, points);
@@ -194,7 +208,12 @@ impl GameObjectExt for Arc<ObjectSource> {
         properties: ObjectProperties,
         _beat_distance: f32,
     ) -> GameObjectInstanceData {
-        let ObjectProperties::Arc { points, fade_cutoff, tail_rotation_offset } = properties else {
+        let ObjectProperties::Arc {
+            points,
+            fade_cutoff,
+            tail_rotation_offset,
+        } = properties
+        else {
             unreachable!()
         };
         let points = Self::transform_points(model, tail_rotation_offset, points);

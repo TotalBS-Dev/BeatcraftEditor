@@ -5,11 +5,14 @@ use eframe::glow;
 use egui::Ui;
 use indexmap::IndexMap;
 
-use beatcraft_renderlib::mesh::UvId;
 use crate::editor::{App, Selection};
 use crate::light_mesh::Triangle;
 use crate::widgets::math_values::MathDragValue;
-use crate::{editor, get_or_load_texture, light_mesh, screen_to_uv, snap_uv, uv_to_screen, ContextScrollExt, RefDuper, UV_HIT_RADIUS, UV_VERT_COLORS, BUTTON_ROW_HEIGHT};
+use crate::{
+    BUTTON_ROW_HEIGHT, ContextScrollExt, RefDuper, UV_HIT_RADIUS, UV_VERT_COLORS, editor,
+    get_or_load_texture, light_mesh, screen_to_uv, snap_uv, uv_to_screen,
+};
+use beatcraft_renderlib::mesh::UvId;
 
 pub fn draw_uv_view(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
     let rd = RefDuper;
@@ -421,8 +424,14 @@ pub fn draw_uv_view(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                             s.rebuild_meshes(gl);
                                         }
                                     } else {
-                                        ui.add_sized([half_w, BUTTON_ROW_HEIGHT], egui::Label::new("0.0000"));
-                                        ui.add_sized([half_w, BUTTON_ROW_HEIGHT], egui::Label::new("0.0000"));
+                                        ui.add_sized(
+                                            [half_w, BUTTON_ROW_HEIGHT],
+                                            egui::Label::new("0.0000"),
+                                        );
+                                        ui.add_sized(
+                                            [half_w, BUTTON_ROW_HEIGHT],
+                                            egui::Label::new("0.0000"),
+                                        );
                                     }
                                 });
 

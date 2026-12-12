@@ -4,10 +4,12 @@ use crate::render::{GridType, LIGHT_COLORS, MeshDrawCall};
 use crate::ui_elements::*;
 use crate::widgets::TextInput;
 use crate::{
-    App, D_ARROW, R_ARROW, RefDuper, SMALL_X, UnsafeMutRef, close_environment, editor,
-    BUTTON_ROW_HEIGHT
+    App, BUTTON_ROW_HEIGHT, D_ARROW, R_ARROW, RefDuper, SMALL_X, UnsafeMutRef, close_environment,
+    editor,
 };
-use beatcraft_renderlib::mesh::{LightGroup, LightMeshData, SpectrogramData, BloomfogStyle, TowerStyle};
+use beatcraft_renderlib::mesh::{
+    BloomfogStyle, LightGroup, LightMeshData, SpectrogramData, TowerStyle,
+};
 use beatcraft_renderlib::shader_data::InstanceData;
 use bs_mapping_data::easing::Easing;
 use eframe::glow;
@@ -35,16 +37,17 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
         [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
         egui::Layout::left_to_right(egui::Align::Min),
         |ui| {
-        let icon = if s2.state.ui.meshes_collapse {
-            R_ARROW
-        } else {
-            D_ARROW
-        };
-        if ui.button(icon).clicked() {
-            s2.state.ui.meshes_collapse = !s2.state.ui.meshes_collapse;
-        }
-        ui.label(s.data.locale.get("meshes"));
-    });
+            let icon = if s2.state.ui.meshes_collapse {
+                R_ARROW
+            } else {
+                D_ARROW
+            };
+            if ui.button(icon).clicked() {
+                s2.state.ui.meshes_collapse = !s2.state.ui.meshes_collapse;
+            }
+            ui.label(s.data.locale.get("meshes"));
+        },
+    );
 
     if !s2.state.ui.meshes_collapse {
         for (id, mesh) in s
@@ -66,23 +69,25 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             };
             ui.add_space(2.0);
 
-            if ui.allocate_ui_with_layout(
-                [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
-                egui::Layout::right_to_left(egui::Align::Center),
-                |ui| {
-                    ui.add_space(spacing);
-                    if ui.button(s.data.locale.get("button-close")).clicked() {
-                        to_remove = Some(id.clone());
-                    }
-                    if ui.button(s.data.locale.get("button-edit")).clicked() {
-                        s.editor.mesh = Some(id.clone());
-                        s.mode = editor::EditorMode::Assembly;
-                        s2.rebuild_meshes(gl);
-                        return true;
-                    }
-                    ui.checkbox(&mut mesh.visible, "");
-                    false
-                })
+            if ui
+                .allocate_ui_with_layout(
+                    [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
+                    egui::Layout::right_to_left(egui::Align::Center),
+                    |ui| {
+                        ui.add_space(spacing);
+                        if ui.button(s.data.locale.get("button-close")).clicked() {
+                            to_remove = Some(id.clone());
+                        }
+                        if ui.button(s.data.locale.get("button-edit")).clicked() {
+                            s.editor.mesh = Some(id.clone());
+                            s.mode = editor::EditorMode::Assembly;
+                            s2.rebuild_meshes(gl);
+                            return true;
+                        }
+                        ui.checkbox(&mut mesh.visible, "");
+                        false
+                    },
+                )
                 .inner
             {
                 return;
@@ -169,8 +174,7 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         D_ARROW
                     };
                     if ui.button(icon).clicked() {
-                        s2.state.ui.spectrogram_collapse =
-                            !s2.state.ui.spectrogram_collapse;
+                        s2.state.ui.spectrogram_collapse = !s2.state.ui.spectrogram_collapse;
                     }
                     ui.label(s.data.locale.get("spectrogram"));
                     ui.allocate_ui_with_layout(
@@ -185,7 +189,6 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     );
                 },
             );
-
 
             if !s2.state.ui.spectrogram_collapse {
                 ui.label(s.data.locale.get("position"));
@@ -269,8 +272,9 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                     s2.rebuild_meshes(gl);
                                 }
                             },
-                    );
-                });
+                        );
+                    },
+                );
                 ui.allocate_ui_with_layout(
                     [ui.available_width() - spacing, BUTTON_ROW_HEIGHT * 2.].into(),
                     egui::Layout::left_to_right(egui::Align::Min),
@@ -318,65 +322,67 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                 );
                             },
                         );
-                });
+                    },
+                );
                 ui.allocate_ui_with_layout(
                     [ui.available_width() - spacing, BUTTON_ROW_HEIGHT * 2.].into(),
                     egui::Layout::left_to_right(egui::Align::Min),
                     |ui| {
-                    ui.allocate_ui_with_layout(
-                        [w3, BUTTON_ROW_HEIGHT * 2.].into(),
-                        Layout::top_down(egui::Align::Min),
-                        |ui| {
-                            ui.label(s.data.locale.get("tower-height-position"));
-                            let resp = ui.add_sized(
-                                [w3 + 5., BUTTON_ROW_HEIGHT],
-                                egui::DragValue::new(&mut spect.base_height)
-                                    .speed(1.)
-                                    .range(0..=800),
-                            );
-                            trigger_history(
-                                ui,
-                                &[resp],
-                                || spect2.clone(),
-                                |x| s2.add_history(editor::HistoryEntry::Spectrogram(Some(x))),
-                                || s3.rebuild_meshes(gl),
-                            );
-                        },
-                    );
-                    ui.allocate_ui_with_layout(
-                        [w2, BUTTON_ROW_HEIGHT * 2.].into(),
-                        Layout::top_down(egui::Align::Min),
-                        |ui| {
-                            ui.label(s.data.locale.get("easing"));
-                            let old = spect.easing;
-                            ui.allocate_ui_with_layout(
-                                [w - w3 - 12.5, BUTTON_ROW_HEIGHT].into(),
-                                Layout::left_to_right(egui::Align::Max),
-                                |ui| {
-                                    egui::ComboBox::from_id_salt("spectrogram-easing")
-                                        .selected_text(spect.easing.display_name())
-                                        .width(w - w3 - 12.5)
-                                        .wrap_mode(egui::TextWrapMode::Truncate)
-                                        .show_ui(ui, |ui| {
-                                            for easing in Easing::iter_all() {
-                                                ui.selectable_value(
-                                                    &mut spect.easing,
-                                                    easing,
-                                                    easing.display_name(),
-                                                );
-                                            }
-                                        })
-                                },
-                            );
-                            if old != spect.easing {
-                                let mut old_s = spect.clone();
-                                old_s.easing = old;
-                                s2.add_history(editor::HistoryEntry::Spectrogram(Some(old_s)));
-                                s2.rebuild_meshes(gl);
-                            }
-                        },
-                    );
-                });
+                        ui.allocate_ui_with_layout(
+                            [w3, BUTTON_ROW_HEIGHT * 2.].into(),
+                            Layout::top_down(egui::Align::Min),
+                            |ui| {
+                                ui.label(s.data.locale.get("tower-height-position"));
+                                let resp = ui.add_sized(
+                                    [w3 + 5., BUTTON_ROW_HEIGHT],
+                                    egui::DragValue::new(&mut spect.base_height)
+                                        .speed(1.)
+                                        .range(0..=800),
+                                );
+                                trigger_history(
+                                    ui,
+                                    &[resp],
+                                    || spect2.clone(),
+                                    |x| s2.add_history(editor::HistoryEntry::Spectrogram(Some(x))),
+                                    || s3.rebuild_meshes(gl),
+                                );
+                            },
+                        );
+                        ui.allocate_ui_with_layout(
+                            [w2, BUTTON_ROW_HEIGHT * 2.].into(),
+                            Layout::top_down(egui::Align::Min),
+                            |ui| {
+                                ui.label(s.data.locale.get("easing"));
+                                let old = spect.easing;
+                                ui.allocate_ui_with_layout(
+                                    [w - w3 - 12.5, BUTTON_ROW_HEIGHT].into(),
+                                    Layout::left_to_right(egui::Align::Max),
+                                    |ui| {
+                                        egui::ComboBox::from_id_salt("spectrogram-easing")
+                                            .selected_text(spect.easing.display_name())
+                                            .width(w - w3 - 12.5)
+                                            .wrap_mode(egui::TextWrapMode::Truncate)
+                                            .show_ui(ui, |ui| {
+                                                for easing in Easing::iter_all() {
+                                                    ui.selectable_value(
+                                                        &mut spect.easing,
+                                                        easing,
+                                                        easing.display_name(),
+                                                    );
+                                                }
+                                            })
+                                    },
+                                );
+                                if old != spect.easing {
+                                    let mut old_s = spect.clone();
+                                    old_s.easing = old;
+                                    s2.add_history(editor::HistoryEntry::Spectrogram(Some(old_s)));
+                                    s2.rebuild_meshes(gl);
+                                }
+                            },
+                        );
+                    },
+                );
 
                 let mut add_plane = false;
                 let mut remove_plane = false;
@@ -394,82 +400,89 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                         |ui| {
                                             ui.add_space(spacing);
                                             ui.button(SMALL_X).clicked()
-                                    }).inner
-                            })
+                                        },
+                                    )
+                                    .inner
+                                },
+                            )
                             .inner;
-                        let (a, b) = ui.allocate_ui_with_layout(
-                            [ui.available_width() - spacing, BUTTON_ROW_HEIGHT * 2.].into(),
-                            egui::Layout::left_to_right(egui::Align::Min),
-                            |ui| {
-                                let a = ui
-                                    .allocate_ui_with_layout(
-                                        [w2, BUTTON_ROW_HEIGHT * 2.].into(),
-                                        Layout::top_down(egui::Align::Min),
-                                        |ui| {
-                                            ui.label("X");
-                                            ui.add_sized(
-                                                [w2, BUTTON_ROW_HEIGHT],
-                                                egui::DragValue::new(&mut v4.x)
-                                                    .speed(0.001)
-                                                    .range(-1..=1),
-                                            )
-                                        },
-                                    )
-                                    .inner;
-                                let b = ui
-                                    .allocate_ui_with_layout(
-                                        [w2, BUTTON_ROW_HEIGHT * 2.].into(),
-                                        Layout::top_down(egui::Align::Min),
-                                        |ui| {
-                                            ui.label("Y");
-                                            ui.add_sized(
-                                                [w2, BUTTON_ROW_HEIGHT],
-                                                egui::DragValue::new(&mut v4.y)
-                                                    .speed(0.001)
-                                                    .range(-1..=1),
-                                            )
-                                        },
-                                    )
-                                    .inner;
-                                (a, b)
-                            })
+                        let (a, b) = ui
+                            .allocate_ui_with_layout(
+                                [ui.available_width() - spacing, BUTTON_ROW_HEIGHT * 2.].into(),
+                                egui::Layout::left_to_right(egui::Align::Min),
+                                |ui| {
+                                    let a = ui
+                                        .allocate_ui_with_layout(
+                                            [w2, BUTTON_ROW_HEIGHT * 2.].into(),
+                                            Layout::top_down(egui::Align::Min),
+                                            |ui| {
+                                                ui.label("X");
+                                                ui.add_sized(
+                                                    [w2, BUTTON_ROW_HEIGHT],
+                                                    egui::DragValue::new(&mut v4.x)
+                                                        .speed(0.001)
+                                                        .range(-1..=1),
+                                                )
+                                            },
+                                        )
+                                        .inner;
+                                    let b = ui
+                                        .allocate_ui_with_layout(
+                                            [w2, BUTTON_ROW_HEIGHT * 2.].into(),
+                                            Layout::top_down(egui::Align::Min),
+                                            |ui| {
+                                                ui.label("Y");
+                                                ui.add_sized(
+                                                    [w2, BUTTON_ROW_HEIGHT],
+                                                    egui::DragValue::new(&mut v4.y)
+                                                        .speed(0.001)
+                                                        .range(-1..=1),
+                                                )
+                                            },
+                                        )
+                                        .inner;
+                                    (a, b)
+                                },
+                            )
                             .inner;
-                        let (c, d) = ui.allocate_ui_with_layout(
-                            [ui.available_width() - spacing, BUTTON_ROW_HEIGHT * 2.].into(),
-                            egui::Layout::left_to_right(egui::Align::Min),
-                            |ui| {
-                                let c = ui
-                                    .allocate_ui_with_layout(
-                                        [w2, BUTTON_ROW_HEIGHT * 2.].into(),
-                                        Layout::top_down(egui::Align::Min),
-                                        |ui| {
-                                            ui.label("Z");
-                                            ui.add_sized(
-                                                [w2, BUTTON_ROW_HEIGHT],
-                                                egui::DragValue::new(&mut v4.z)
-                                                    .speed(0.001)
-                                                    .range(-1..=1),
-                                            )
-                                        },
-                                    )
-                                    .inner;
-                                let d = ui
-                                    .allocate_ui_with_layout(
-                                        [w2, BUTTON_ROW_HEIGHT * 2.].into(),
-                                        Layout::top_down(egui::Align::Min),
-                                        |ui| {
-                                            ui.label(s.data.locale.get("offset"));
-                                            ui.add_sized(
-                                                [w2, BUTTON_ROW_HEIGHT],
-                                                egui::DragValue::new(&mut v4.w)
-                                                    .speed(0.001)
-                                                    .range(-1..=1),
-                                            )
-                                        },
-                                    )
-                                    .inner;
-                                (c, d)
-                            })
+                        let (c, d) = ui
+                            .allocate_ui_with_layout(
+                                [ui.available_width() - spacing, BUTTON_ROW_HEIGHT * 2.].into(),
+                                egui::Layout::left_to_right(egui::Align::Min),
+                                |ui| {
+                                    let c = ui
+                                        .allocate_ui_with_layout(
+                                            [w2, BUTTON_ROW_HEIGHT * 2.].into(),
+                                            Layout::top_down(egui::Align::Min),
+                                            |ui| {
+                                                ui.label("Z");
+                                                ui.add_sized(
+                                                    [w2, BUTTON_ROW_HEIGHT],
+                                                    egui::DragValue::new(&mut v4.z)
+                                                        .speed(0.001)
+                                                        .range(-1..=1),
+                                                )
+                                            },
+                                        )
+                                        .inner;
+                                    let d = ui
+                                        .allocate_ui_with_layout(
+                                            [w2, BUTTON_ROW_HEIGHT * 2.].into(),
+                                            Layout::top_down(egui::Align::Min),
+                                            |ui| {
+                                                ui.label(s.data.locale.get("offset"));
+                                                ui.add_sized(
+                                                    [w2, BUTTON_ROW_HEIGHT],
+                                                    egui::DragValue::new(&mut v4.w)
+                                                        .speed(0.001)
+                                                        .range(-1..=1),
+                                                )
+                                            },
+                                        )
+                                        .inner;
+                                    (c, d)
+                                },
+                            )
                             .inner;
 
                         trigger_history(
@@ -557,12 +570,16 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                             }
                         },
                     );
-            });
+                },
+            );
             ui.allocate_ui_with_layout(
                 [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
                 egui::Layout::left_to_right(egui::Align::Min),
                 |ui| {
-                    ui.add_sized([ui.available_width() - 72., BUTTON_ROW_HEIGHT], egui::TextEdit::singleline(id));
+                    ui.add_sized(
+                        [ui.available_width() - 72., BUTTON_ROW_HEIGHT],
+                        egui::TextEdit::singleline(id),
+                    );
                     ui.allocate_ui_with_layout(
                         [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
                         egui::Layout::right_to_left(egui::Align::Min),
@@ -588,33 +605,37 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                         let _ = sx.send(path);
                                     }
                                 });
-                                s2.add_routine(
-                                    Box::new(move |s, gl| match rx.try_recv() {
-                                        Err(mpsc::TryRecvError::Empty) => RoutineAction::None,
-                                        Err(mpsc::TryRecvError::Disconnected) => RoutineAction::Remove,
-                                        Ok(src) => {
-                                            if let Err(e) = s.load_mirror(src.as_path(), gl) {
-                                                let st = s.data.locale.get("failed-to-load-mirror").to_string();
-                                                s.set_status(None, st, 2.);
-                                                eprintln!("Failed to load mirror geometry: {e}");
-                                            } else {
-                                                s.view.mirror_path = Some(src);
-                                                s.rebuild_meshes(gl);
-                                            }
-                                            RoutineAction::Remove
+                                s2.add_routine(Box::new(move |s, gl| match rx.try_recv() {
+                                    Err(mpsc::TryRecvError::Empty) => RoutineAction::None,
+                                    Err(mpsc::TryRecvError::Disconnected) => RoutineAction::Remove,
+                                    Ok(src) => {
+                                        if let Err(e) = s.load_mirror(src.as_path(), gl) {
+                                            let st = s
+                                                .data
+                                                .locale
+                                                .get("failed-to-load-mirror")
+                                                .to_string();
+                                            s.set_status(None, st, 2.);
+                                            eprintln!("Failed to load mirror geometry: {e}");
+                                        } else {
+                                            s.view.mirror_path = Some(src);
+                                            s.rebuild_meshes(gl);
                                         }
-                                    })
-                                );
+                                        RoutineAction::Remove
+                                    }
+                                }));
                             }
-                        }
+                        },
                     );
-
-
-                });
+                },
+            );
         }
         None => {
             if ui
-                .add_sized([ui.available_width(), BUTTON_ROW_HEIGHT], egui::Button::new(s.data.locale.get("add-mirror")))
+                .add_sized(
+                    [ui.available_width(), BUTTON_ROW_HEIGHT],
+                    egui::Button::new(s.data.locale.get("add-mirror")),
+                )
                 .clicked()
             {
                 s.add_history(editor::HistoryEntry::Mirror(
@@ -656,9 +677,9 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         |ui| {
                             ui.add_space(spacing);
                             remove_heights = ui.button(SMALL_X).clicked();
-                        }
+                        },
                     );
-                }
+                },
             );
 
             ui.allocate_ui_with_layout(
@@ -685,7 +706,7 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         |x| s3.add_history(editor::HistoryEntry::FogHeights(x)),
                         || (), // Intentional no-op
                     );
-                }
+                },
             );
         }
         None => {
@@ -737,7 +758,10 @@ pub fn draw_view_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             "rename-asset",
             &[(Cow::Borrowed("name"), FluentValue::String(sel.into()))].into(),
         );
-        ui.add_sized([w, BUTTON_ROW_HEIGHT], TextInput::new(&rename, &mut renamed));
+        ui.add_sized(
+            [w, BUTTON_ROW_HEIGHT],
+            TextInput::new(&rename, &mut renamed),
+        );
         if let Some(new_name) = renamed {
             let mut meshes = std::mem::take(&mut s2.view.meshes);
             for (id, _) in meshes.iter_mut2() {
@@ -937,14 +961,22 @@ pub fn draw_view_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         ui.set_width(w2);
                         ui.label("ID group")
                     });
-                    ui.allocate_ui_with_layout([w2 / 2. - 15., BUTTON_ROW_HEIGHT].into(), layout, |ui| {
-                        ui.set_width(w2 / 2. - 15.);
-                        ui.label("ID")
-                    });
-                    ui.allocate_ui_with_layout([w2 / 2. - 15., BUTTON_ROW_HEIGHT].into(), layout, |ui| {
-                        ui.set_width(w2 / 2. - 15.);
-                        ui.label("Step")
-                    });
+                    ui.allocate_ui_with_layout(
+                        [w2 / 2. - 15., BUTTON_ROW_HEIGHT].into(),
+                        layout,
+                        |ui| {
+                            ui.set_width(w2 / 2. - 15.);
+                            ui.label("ID")
+                        },
+                    );
+                    ui.allocate_ui_with_layout(
+                        [w2 / 2. - 15., BUTTON_ROW_HEIGHT].into(),
+                        layout,
+                        |ui| {
+                            ui.set_width(w2 / 2. - 15.);
+                            ui.label("Step")
+                        },
+                    );
                 });
                 let mut first_none = true;
                 let mut add_entry = false;
@@ -1010,7 +1042,10 @@ pub fn draw_view_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                         *step = step2;
                                     }
                                     _ => {
-                                        ui.add_sized([w2 / 2. - 15., BUTTON_ROW_HEIGHT], egui::Label::new("--"));
+                                        ui.add_sized(
+                                            [w2 / 2. - 15., BUTTON_ROW_HEIGHT],
+                                            egui::Label::new("--"),
+                                        );
                                     }
                                 }
                                 trigger_history(
@@ -1035,7 +1070,10 @@ pub fn draw_view_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         }
                         (true, None) => {
                             add_entry = ui
-                                .add_sized([w, BUTTON_ROW_HEIGHT], egui::Button::new(s.data.locale.get("add-id")))
+                                .add_sized(
+                                    [w, BUTTON_ROW_HEIGHT],
+                                    egui::Button::new(s.data.locale.get("add-id")),
+                                )
                                 .clicked();
                             first_none = false;
                         }
@@ -1045,9 +1083,7 @@ pub fn draw_view_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     }
                 }
                 if add_entry {
-                    placement
-                        .ids
-                        .push((LightGroup::CenterLasers, 0));
+                    placement.ids.push((LightGroup::CenterLasers, 0));
                     placement.id_step.push(0);
                 }
                 if pop_entry {
@@ -1093,7 +1129,8 @@ pub fn draw_view_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                     *axis = None;
                                 }
                                 ui.allocate_ui_with_layout(
-                                    [w - if axis.is_some() { 25. } else { 0. }, BUTTON_ROW_HEIGHT].into(),
+                                    [w - if axis.is_some() { 25. } else { 0. }, BUTTON_ROW_HEIGHT]
+                                        .into(),
                                     Layout::left_to_right(egui::Align::Min),
                                     |ui| ui.label(s.data.locale.get("spin-axis")),
                                 );
@@ -1185,7 +1222,11 @@ pub fn draw_view_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                     *start = None;
                                 }
                                 ui.allocate_ui_with_layout(
-                                    [w - if start.is_some() { 25. } else { 0. }, BUTTON_ROW_HEIGHT].into(),
+                                    [
+                                        w - if start.is_some() { 25. } else { 0. },
+                                        BUTTON_ROW_HEIGHT,
+                                    ]
+                                    .into(),
                                     Layout::left_to_right(egui::Align::Min),
                                     |ui| ui.label(s.data.locale.get("default-positions")),
                                 );

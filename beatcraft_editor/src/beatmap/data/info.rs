@@ -1,10 +1,18 @@
-use std::collections::HashMap;
-use bs_mapping_data::info_v4::{AudioInfoV4, ColorSchemeV4, DifficultyBeatmapV4, InfoV4, MapAuthorsV4, SongInfoV4};
-use bs_mapping_data::{AnyEnvironment, InfoFile, InfoVersion, MapCharacteristic, MapDifficulty, RGBAColor};
+use bs_mapping_data::{
+    custom_info_v2::{
+        DifficultyBeatmapCustomDataV2, DifficultySetCustomDataV2, InfoCustomDataV2,
+    },
+    info_v2::{
+        CharacteristicSetV2, ColorSchemeInnerV2, ColorSchemeV2, DifficultyBeatmapV2, InfoV2,
+    },
+    info_v4::{
+        AudioInfoV4, ColorSchemeV4, DifficultyBeatmapV4, InfoV4, MapAuthorsV4, SongInfoV4,
+    },
+    AnyEnvironment, InfoFile, InfoVersion, MapCharacteristic, MapDifficulty, RGBAColor,
+};
 use glam::Vec4;
 use num_traits::ToPrimitive;
-use bs_mapping_data::custom_info_v2::{DifficultyBeatmapCustomDataV2, DifficultySetCustomDataV2, InfoCustomDataV2};
-use bs_mapping_data::info_v2::{CharacteristicSetV2, ColorSchemeInnerV2, ColorSchemeV2, DifficultyBeatmapV2, InfoV2};
+use std::collections::HashMap;
 
 /// General info that can coerce into V2 and V4
 #[derive(Clone, Default)]
@@ -109,11 +117,10 @@ pub enum InfoV4ExportError {
 impl TryFrom<Info> for InfoV2 {
     type Error = InfoV2ExportError;
     fn try_from(mut value: Info) -> Result<Self, Self::Error> {
-
         let SongInfo {
             title,
             subtitle,
-            author
+            author,
         } = value.song;
 
         let AudioInfo {
@@ -123,7 +130,7 @@ impl TryFrom<Info> for InfoV2 {
             bpm,
             lufs: _,
             preview_start,
-            preview_duration
+            preview_duration,
         } = value.audio;
 
         let Some(cover_image_filename) = value.cover_filename else {
@@ -133,10 +140,8 @@ impl TryFrom<Info> for InfoV2 {
             return Err(InfoExportError::MissingComponent("Audio filename".to_string()).into());
         };
 
-        let color_schemes: Vec<ColorSchemeV2> = value.color_schemes
-            .into_iter()
-            .map(Into::into)
-            .collect();
+        let color_schemes: Vec<ColorSchemeV2> =
+            value.color_schemes.into_iter().map(Into::into).collect();
 
         let mut environment_names: Vec<AnyEnvironment> = Vec::new();
         let mut environment_360 = None;
@@ -159,23 +164,23 @@ impl TryFrom<Info> for InfoV2 {
             }
 
             let Some(beatmap_filename) = diff.filename else {
-                return Err(InfoExportError::MissingComponent(format!("Beatmap File Name ({}, {})", diff.characteristic, diff.difficulty)).into())
+                return Err(InfoExportError::MissingComponent(format!(
+                    "Beatmap File Name ({}, {})",
+                    diff.characteristic, diff.difficulty
+                ))
+                .into());
             };
 
-            let difficulty_rank = diff.difficulty.rank()
-                .unwrap_or({ default_rank += 1; default_rank-1 });
+            let difficulty_rank = diff.difficulty.rank().unwrap_or({
+                default_rank += 1;
+                default_rank - 1
+            });
 
-            let list: &mut Vec<_> = beatmap_sets
-                .entry(diff.characteristic)
-                .or_default();
+            let list: &mut Vec<_> = beatmap_sets.entry(diff.characteristic).or_default();
 
-            let idx = environment_names
-                .iter()
-                .enumerate()
-                .find_map(|(i, name)|
-                    (name.data_name() == diff.environment.data_name())
-                        .then_some(i)
-                );
+            let idx = environment_names.iter().enumerate().find_map(|(i, name)| {
+                (name.data_name() == diff.environment.data_name()).then_some(i)
+            });
 
             if let AnyEnvironment::Env360(e) = &diff.environment {
                 environment_360 = Some(e.clone());
@@ -252,7 +257,6 @@ impl TryFrom<Info> for InfoV2 {
 impl TryFrom<Info> for InfoV4 {
     type Error = InfoV4ExportError;
     fn try_from(value: Info) -> Result<Self, Self::Error> {
-
         let Some(audio_data_filename) = value.audio.data_filename else {
             return Err(InfoExportError::MissingComponent("Audio Data File".to_string()).into());
         };
@@ -260,7 +264,9 @@ impl TryFrom<Info> for InfoV4 {
             return Err(InfoExportError::MissingComponent("Audio Filename".to_string()).into());
         };
 
-        let song_preview_filename = value.preview_filename.unwrap_or_else(|| song_filename.clone());
+        let song_preview_filename = value
+            .preview_filename
+            .unwrap_or_else(|| song_filename.clone());
 
         let Some(cover_image_filename) = value.cover_filename else {
             return Err(InfoExportError::MissingComponent("Cover Image".to_string()).into());
@@ -270,16 +276,18 @@ impl TryFrom<Info> for InfoV4 {
             return Err(InfoExportError::MissingComponent("song duration".to_string()).into());
         };
 
-        let color_schemes: Vec<ColorSchemeV4> = value.color_schemes
-            .into_iter()
-            .map(Into::into)
-            .collect();
+        let color_schemes: Vec<ColorSchemeV4> =
+            value.color_schemes.into_iter().map(Into::into).collect();
 
         let mut environment_names = Vec::new();
         let mut difficulty_beatmaps = Vec::new();
 
         for diff in value.beatmaps {
-            let environment_name_idx = match environment_names.iter().enumerate().find(|(_, e)| *e == &diff.environment) {
+            let environment_name_idx = match environment_names
+                .iter()
+                .enumerate()
+                .find(|(_, e)| *e == &diff.environment)
+            {
                 Some((idx, _)) => idx,
                 None => {
                     let l = environment_names.len();
@@ -289,13 +297,20 @@ impl TryFrom<Info> for InfoV4 {
             } as u32;
 
             let Some(beatmap_data_filename) = diff.filename else {
-                return Err(InfoExportError::MissingComponent(format!("Beatmap File Name ({}, {})", diff.characteristic, diff.difficulty)).into());
+                return Err(InfoExportError::MissingComponent(format!(
+                    "Beatmap File Name ({}, {})",
+                    diff.characteristic, diff.difficulty
+                ))
+                .into());
             };
 
             let Some(lightshow_data_filename) = diff.lightshow_filename else {
-                return Err(InfoExportError::MissingComponent(format!("Lightshow File Name ({}, {})", diff.characteristic, diff.difficulty)).into());
+                return Err(InfoExportError::MissingComponent(format!(
+                    "Lightshow File Name ({}, {})",
+                    diff.characteristic, diff.difficulty
+                ))
+                .into());
             };
-
 
             difficulty_beatmaps.push(DifficultyBeatmapV4 {
                 characteristic: diff.characteristic,
@@ -340,7 +355,7 @@ pub enum InfoConversionError {
     #[error("{0}")]
     IntParse(#[from] core::num::ParseIntError),
     #[error("invalid environment index: {0}")]
-    EnvIndex(u32)
+    EnvIndex(u32),
 }
 
 impl TryFrom<InfoFile> for Info {
@@ -356,23 +371,23 @@ impl TryFrom<InfoFile> for Info {
 impl TryFrom<InfoV2> for Info {
     type Error = InfoConversionError;
     fn try_from(value: InfoV2) -> Result<Self, Self::Error> {
-
         let mut beatmaps = Vec::new();
         let mut custom_characteristic_data = HashMap::new();
 
         for set in value.difficulty_beatmap_sets {
             for diff in set.difficulty_beatmaps {
-
-                let environment = value.environment_names
+                let environment = value
+                    .environment_names
                     .get(diff.environment_name_index.unwrap_or_default() as usize)
                     .cloned()
                     .unwrap_or_default();
-                
+
                 beatmaps.push(DifficultyBeatmap {
                     characteristic: set.beatmap_characteristic_name.clone(),
                     difficulty: diff.difficulty,
                     authors: MapAuthors {
-                        mappers: value.level_author_name
+                        mappers: value
+                            .level_author_name
                             .split(",")
                             .map(|s| s.trim().to_string())
                             .collect(),
@@ -420,7 +435,6 @@ impl TryFrom<InfoV2> for Info {
 impl TryFrom<InfoV4> for Info {
     type Error = InfoConversionError;
     fn try_from(value: InfoV4) -> Result<Self, Self::Error> {
-
         let mut beatmaps = Vec::new();
 
         for map in value.difficulty_beatmaps {
@@ -431,9 +445,11 @@ impl TryFrom<InfoV4> for Info {
                     mappers: map.beatmap_authors.mappers,
                     lighters: map.beatmap_authors.lighters,
                 },
-                environment: value.environment_names
+                environment: value
+                    .environment_names
                     .get(map.environment_name_idx as usize)
-                    .ok_or(InfoConversionError::EnvIndex(map.environment_name_idx))?.clone(),
+                    .ok_or(InfoConversionError::EnvIndex(map.environment_name_idx))?
+                    .clone(),
                 color_scheme: map.beatmap_color_scheme_idx.to_u32(),
                 njs: map.note_jump_movement_speed,
                 jump_offset: map.note_jump_start_beat_offset,
@@ -460,7 +476,8 @@ impl TryFrom<InfoV4> for Info {
             },
             preview_filename: Some(value.song_preview_filename),
             cover_filename: Some(value.cover_image_filename),
-            color_schemes: value.color_schemes
+            color_schemes: value
+                .color_schemes
                 .into_iter()
                 .map(TryInto::try_into)
                 .collect::<Result<Vec<_>, _>>()?,
@@ -539,12 +556,20 @@ impl From<ColorSchemeV2> for ColorScheme {
             left: ColorSet {
                 saber: value.color_scheme.saber_a_color.to_vec4().unwrap(),
                 env: value.color_scheme.environment_color_0.to_vec4().unwrap(),
-                boost: value.color_scheme.environment_color_0_boost.to_vec4().unwrap(),
+                boost: value
+                    .color_scheme
+                    .environment_color_0_boost
+                    .to_vec4()
+                    .unwrap(),
             },
             right: ColorSet {
                 saber: value.color_scheme.saber_b_color.to_vec4().unwrap(),
                 env: value.color_scheme.environment_color_1.to_vec4().unwrap(),
-                boost: value.color_scheme.environment_color_1_boost.to_vec4().unwrap(),
+                boost: value
+                    .color_scheme
+                    .environment_color_1_boost
+                    .to_vec4()
+                    .unwrap(),
             },
         }
     }
@@ -594,6 +619,3 @@ impl From<MapAuthors> for MapAuthorsV4 {
         }
     }
 }
-
-
-
