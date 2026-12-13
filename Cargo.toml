@@ -4,6 +4,7 @@ members = [
     "beatcraft_editor",
     "beatcraft_audiolib",
     "beatcraft_renderlib",
+    "xtask",
 ]
 resolver = "3"
 
