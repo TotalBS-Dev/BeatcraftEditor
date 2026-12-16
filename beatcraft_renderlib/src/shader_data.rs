@@ -70,7 +70,7 @@ pub enum RenderMode {
 /// ```
 #[derive(Copy, Clone, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
-pub struct BillboardDesc {
+pub struct BillboardDescriptor {
     /// the pivot point.
     pub origin: Vec3,
     _skip1: f32,
@@ -133,6 +133,7 @@ impl From<ColorLayer> for i32 {
         value as _
     }
 }
+
 /// Indicates what render passes the vertex participates in.
 #[derive(
     Copy,
@@ -283,7 +284,7 @@ pub struct MeshBuilder {
     /// material settings
     material_data: Vec<MaterialData>,
     /// billboard array (max 15 elements)
-    billboards: Vec<BillboardDesc>,
+    billboards: Vec<BillboardDescriptor>,
 }
 
 impl ShaderStyle {
@@ -427,7 +428,7 @@ impl GameObjectInstanceData {
     }
 }
 
-impl BillboardDesc {
+impl BillboardDescriptor {
     pub fn new(origin: Vec3, axis: Vec3, normal: Vec3, camera_lock: bool) -> Self {
         Self {
             origin,
@@ -517,7 +518,7 @@ impl MeshBuilder {
         normal: Vec3,
         uv: Vec2,
         mut material_data: MaterialData,
-        billboard: Option<BillboardDesc>,
+        billboard: Option<BillboardDescriptor>,
     ) -> Result<(), MeshError> {
         let pos_u = vertex.extend(uv.x);
         let norm_v = normal.extend(uv.y);
@@ -547,23 +548,25 @@ impl MeshBuilder {
         Ok(())
     }
 
-    #[allow(clippy::type_complexity)]
     /// returns frozen lists of data, ready to be uploaded to the GPU
     pub fn finalize(
         self,
-    ) -> (
-        Box<[Vec4]>,
-        Box<[Vec4]>,
-        Box<[MaterialData]>,
-        Box<[BillboardDesc]>,
-    ) {
-        (
-            Box::from(self.position_us),
-            Box::from(self.normal_vs),
-            Box::from(self.material_data),
-            Box::from(self.billboards),
-        )
+    ) -> MeshData {
+        MeshData {
+            positon_us: Box::from(self.position_us),
+            normal_vs: Box::from(self.normal_vs),
+            material_data: Box::from(self.material_data),
+            billboards: Box::from(self.billboards),
+        }
     }
+}
+
+/// Holds data ready to upload to the GPU
+pub struct MeshData {
+    pub positon_us: Box<[Vec4]>,
+    pub normal_vs: Box<[Vec4]>,
+    pub material_data: Box<[MaterialData]>,
+    pub billboards: Box<[BillboardDescriptor]>,
 }
 
 impl BitOr for WallSides {
