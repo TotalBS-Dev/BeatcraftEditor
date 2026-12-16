@@ -24,28 +24,31 @@ use self::al::{ALenum, ALfloat, ALint, ALsizei, ALuint, ALvoid};
 pub mod al;
 
 pub trait AlInterface {
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn gen_buffers(n: ALsizei, buffers: *mut ALuint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn gen_sources(n: ALsizei, buffers: *mut ALuint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn gen_filters(n: ALsizei, buffers: *mut ALuint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn filter_i(filter: ALuint, param: ALenum, i_value: ALint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn filter_f(filter: ALuint, param: ALenum, f_value: ALfloat);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn get_source_i(source: ALuint, param: ALenum, value: *mut ALint);
-    /// # Safety
+    /// Safety:
+    /// must bind to openAL or no-op
+    unsafe fn get_source_f(source: ALuint, param: ALenum, value: *mut ALfloat);
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn source_unqueue_buffers(source: ALuint, nb: ALsizei, buffers: *mut ALuint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn buffer_data(
         buffer: ALuint,
@@ -54,34 +57,34 @@ pub trait AlInterface {
         size: ALsizei,
         samplerate: ALsizei,
     );
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn source_queue_buffers(source: ALuint, nb: ALsizei, buffers: *const ALuint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn source_play(source: ALuint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn source_pause(source: ALuint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn source_stop(source: ALuint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn source_i(source: ALuint, param: ALenum, value: ALint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn source_f(source: ALuint, param: ALenum, value: ALfloat);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn delete_sources(n: ALsizei, sources: *const ALuint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn delete_filters(n: ALsizei, filters: *const ALuint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn delete_buffers(n: ALsizei, buffers: *const ALuint);
-    /// # Safety
+    /// Safety:
     /// must bind to openAL or no-op
     unsafe fn get_error() -> ALenum;
 }
@@ -124,6 +127,12 @@ impl AlInterface for NativeOpenAL {
     unsafe fn get_source_i(source: ALuint, param: ALenum, value: *mut ALint) {
         unsafe {
             al::alGetSourcei(source, param, value);
+        }
+    }
+
+    unsafe fn get_source_f(source: ALuint, param: ALenum, value: *mut ALfloat) {
+        unsafe {
+            al::alGetSourcef(source, param, value)
         }
     }
 
@@ -921,6 +930,24 @@ impl<Al: AlInterface> Audio<Al> {
     pub fn length_seconds(&self) -> Option<f32> {
         let frames = (*self.sample_count.read())?;
         Some((frames as f64 / self.sample_rate as f64) as f32)
+    }
+
+    pub fn volume(&self) -> f32 {
+        let mut volume = [0f32];
+        unsafe {
+            Al::get_source_f(self.src_handle, al::AL_GAIN, volume.as_mut_ptr());
+        }
+        let [volume] = volume;
+        volume
+    }
+
+    pub fn speed(&self) -> f32 {
+        let mut speed = [0f32];
+        unsafe {
+            Al::get_source_f(self.src_handle, al::AL_PITCH, speed.as_mut_ptr());
+        }
+        let [speed] = speed;
+        speed
     }
 
     fn load_full(
