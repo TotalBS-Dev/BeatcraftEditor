@@ -292,9 +292,9 @@ impl From<Vec<TriangleEntry>> for Triangles {
                     mat,
                 }) => tris.push(Triangle {
                     vertices: [
-                        a.resolve(&defaults),
-                        b.resolve(&defaults),
-                        c.resolve(&defaults),
+                        VertRefDataExt::resolve(a, &defaults),
+                        VertRefDataExt::resolve(b, &defaults),
+                        VertRefDataExt::resolve(c, &defaults),
                     ],
                     material: mat,
                 }),

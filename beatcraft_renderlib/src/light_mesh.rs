@@ -1,8 +1,9 @@
-use bs_mapping_data::easing::Easing;
+use std::fs;
+use std::path::Path;
 use glam::{Quat, Vec2, Vec3};
 use indexmap::IndexMap;
 use crate::mesh::{BillboardData, BloomfogStyle, ComputeNormalData, ComputeVertexData, LightMeshData, MaterialData, MeshType, NormalId, PartData, PlacementData, ShaderSettingsData, StateSet, TriangleData, TriangleEntry, UvId, VertRefData, VertexId};
-
+use crate::shader_data::MaterialFlags;
 
 #[derive(thiserror::Error, Debug)]
 pub enum ResolveError {
@@ -390,6 +391,36 @@ impl From<Part> for PartData {
     }
 }
 
+impl From<(String, String)> for PlacementDataRemap {
+    fn from(value: (String, String)) -> Self {
+        Self {
+            from: value.0,
+            to: value.1,
+        }
+    }
+}
+
+impl From<PlacementDataRemap> for (String, String) {
+    fn from(value: PlacementDataRemap) -> Self {
+        (value.from, value.to)
+    }
+}
+
+impl From<(u8, String)> for TextureEntry {
+    fn from(value: (u8, String)) -> Self {
+        Self {
+            index: value.0,
+            identifier: value.1,
+        }
+    }
+}
+
+impl From<TextureEntry> for (u8, String) {
+    fn from(value: TextureEntry) -> Self {
+        (value.index, value.identifier)
+    }
+}
+
 impl From<PlacementData> for Placement {
     fn from(value: PlacementData) -> Self {
         Self {
@@ -498,4 +529,37 @@ impl From<LightMesh> for LightMeshData {
             bloomfog_style: value.bloomfog_style,
         }
     }
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum LightMeshLoadError {
+    #[error(transparent)]
+    IoError(#[from] std::io::Error),
+    #[error(transparent)]
+    SerdeError(#[from] serde_json::Error),
+}
+
+impl LightMesh {
+
+    fn get_data(&self, id: &str) -> Option<&MaterialData> {
+        self.data.iter().find_map(|d| {
+            (d.name == id).then(|| &d.data)
+        })
+    }
+
+    pub fn load(path: &Path) -> Result<Self, LightMeshLoadError> {
+        let raw = fs::read_to_string(path)?;
+        let raw: LightMeshData = serde_json::from_str(&raw)?;
+        Ok(raw.into())
+    }
+
+    pub fn resolve_data(&self, id: Option<impl AsRef<str>>) -> Option<&MaterialData> {
+        let id = id.as_ref().map(AsRef::as_ref);
+        self.get_data(id.unwrap_or("default"))
+    }
+}
+
+#[cfg(feature = "renaming")]
+impl LightMesh {
+
 }

@@ -287,7 +287,7 @@ pub struct LightMeshData {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub mesh: Vec<PlacementData>,
     #[serde(skip_serializing_if = "IndexMap::is_empty")]
-    pub textures: IndexMap<String, String>,
+    pub textures: IndexMap<u8, String>,
     #[serde(skip_serializing_if = "IndexMap::is_empty")]
     pub data: IndexMap<String, MaterialData>,
     #[serde(skip_serializing_if = "Not::not")]
@@ -999,6 +999,7 @@ mod triangle_data_serde {
 #[cfg(test)]
 mod data_tests {
     use anyhow::anyhow;
+    use indexmap::indexmap;
     use serde_json::Value;
 
     use super::*;
@@ -1026,33 +1027,20 @@ mod data_tests {
 
     #[test]
     fn test_ser() -> anyhow::Result<()> {
-        macro_rules! map {
-        () => {
-            IndexMap::new()
-        };
-        ( $( $key:literal: $value:expr ),* ) => {
-            {
-                let mut map = indexmap::IndexMap::new();
-                $( map.insert($key.to_string(), $value); )*
-                map
-            }
-        };
-    }
-
         let value = LightMeshData {
             mesh_format: FormatMarker,
             mesh_type: Default::default(),
             credits: vec!["Westbot".to_string()],
-            parts: map! {
-                "part0": PartData {
+            parts: indexmap! {
+                "part0".to_string() => PartData {
                     vertices: vec![],
-                    named_vertices: map!{},
-                    compute_vertices: map!{},
+                    named_vertices: indexmap!{},
+                    compute_vertices: indexmap!{},
                     uvs: vec![],
-                    named_uvs: map!{},
+                    named_uvs: indexmap!{},
                     normals: vec![],
-                    named_normals: map!{},
-                    compute_normals: map!{},
+                    named_normals: indexmap!{},
+                    compute_normals: indexmap!{},
                     triangles: vec![
                         TriangleEntry::StateSet(StateSet {
                             uv: Some(UvId::Index(0)),
@@ -1070,7 +1058,10 @@ mod data_tests {
                 }
             },
             mesh: vec![],
-            textures: IndexMap::new(),
+            textures: indexmap! {
+                1 => "Test".to_string(),
+                2 => "blah".to_string(),
+            },
             data: IndexMap::new(),
             cull: false,
             bloom_pass: true,
@@ -1081,7 +1072,9 @@ mod data_tests {
 
         let json = serde_json::to_string(&value)?;
 
-        println!("{json}");
+        let val: LightMeshData = serde_json::from_str(&json)?;
+
+        println!("{json} {val:#?}");
         Ok(())
     }
 }
