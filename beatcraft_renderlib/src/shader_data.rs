@@ -562,6 +562,7 @@ impl MeshBuilder {
 }
 
 /// Holds data ready to upload to the GPU
+#[derive(Clone, PartialEq, Debug)]
 pub struct MeshData {
     pub positon_us: Box<[Vec4]>,
     pub normal_vs: Box<[Vec4]>,

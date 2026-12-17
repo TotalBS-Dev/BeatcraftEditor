@@ -9,6 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
 use crate::shader_data::{ColorLayer, MaterialFlags, MaterialType, ShaderStyle};
 use bs_mapping_data::easing::Easing;
+use crate::light_mesh::Vertex;
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq, Clone, Hash)]
 #[serde(untagged)]
@@ -96,6 +97,16 @@ impl VertRefData {
             Self::Full(v, u, n, flags) => (v, Some(u), Some(n), flags),
             Self::WithUv(v, u, flags) => (v, Some(u), None, flags),
             Self::Bare(v, flags) => (v, None, None, flags),
+        }
+    }
+
+    pub fn resolve(self, defaults: &(UvId, NormalId)) -> Vertex {
+        let (v, u, n, f) = self.take_all();
+        Vertex {
+            vertex: v,
+            uv: u.unwrap_or_else(|| defaults.0.clone()),
+            normal: n.unwrap_or_else(|| defaults.1.clone()),
+            flags: f.unwrap_or_default(),
         }
     }
 }
