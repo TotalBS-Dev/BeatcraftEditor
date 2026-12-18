@@ -2,9 +2,9 @@
 name = "beatcraft-editor"
 version = "0.1.0"
 edition = "2024"
-repository = "https://github.com/TotalBS-Dev/BeatcraftMeshEditor"
+repository = "https://github.com/TotalBS-Dev/BeatcraftEditor"
 description = "A Mesh editor for Beatcraft and Beatmap editor for Beat Saber"
-license = "LGPL-3"
+license = "LGPL-3.0-or-later"
 
 [[bin]]
 name = "beatcraft_editor"
