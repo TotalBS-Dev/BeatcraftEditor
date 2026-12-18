@@ -1,15 +1,15 @@
 use crate::editor::{Selection, WorkingRenameKey};
-use crate::light_mesh::{self, ComputeNormal, ComputeVertex};
 use crate::render::{GridType, LIGHT_COLORS, MeshDrawCall, PointDrawCall};
 use crate::ui_elements::*;
 use crate::widgets::TextInput;
 use crate::{App, BUTTON_ROW_HEIGHT, D_ARROW, R_ARROW, RefDuper, SMALL_X, UnsafeMutRef, editor};
-use beatcraft_renderlib::mesh::{BloomfogStyle, NormalId, UvId, VertexId};
+use beatcraft_renderlib::mesh::{BloomfogStyle, ComputeNormalData, ComputeVertexData, NormalId, NormalIdRef, UvId, UvIdRef, VertexId, VertexIdRef};
 use beatcraft_renderlib::shader_data::InstanceData;
 use bs_mapping_data::easing::Easing;
 use eframe::glow;
 use egui::Ui;
 use glam::{Mat4, Vec2, Vec3, Vec4};
+use crate::light_mesh::LightMeshPartSnapshot;
 
 pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
     let rd = RefDuper;
@@ -48,7 +48,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     || part2.clone(),
                     |t| {
                         self3.add_history(editor::HistoryEntry::MeshPart(
-                            light_mesh::LightMeshPartSnapshot {
+                            LightMeshPartSnapshot {
                                 id: self3.get_current_mesh_id().unwrap().to_string(),
                                 name: self3.get_current_part_name().unwrap().to_string(),
                                 part: Box::new(t),
@@ -79,7 +79,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 if i != 0 {
                     ui.separator();
                 }
-                let mut name = key.clone();
+                let mut name = key.to_string();
                 if let WorkingRenameKey::NamedVert(ref name2) = self3.state.ui.working_key
                     && *name2 == name
                 {
@@ -99,7 +99,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                             name: self3.get_current_part_name().unwrap().to_string(),
                         },
                         swap: editor::DataSwap {
-                            from: VertexId::Named(key.clone()),
+                            from: VertexId::Named(key.to_string()),
                             to: VertexId::Named(name),
                         },
                     });
@@ -108,7 +108,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 }
 
                 if name != *key {
-                    self3.state.ui.working_key = WorkingRenameKey::NamedVert(key.clone());
+                    self3.state.ui.working_key = WorkingRenameKey::NamedVert(key.to_string());
                     self3.state.ui.working_name = Some(name);
                 }
 
@@ -119,7 +119,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     || part2.clone(),
                     |t| {
                         self3.add_history(editor::HistoryEntry::MeshPart(
-                            light_mesh::LightMeshPartSnapshot {
+                            LightMeshPartSnapshot {
                                 id: self3.get_current_mesh_id().unwrap().to_string(),
                                 name: self3.get_current_part_name().unwrap().to_string(),
                                 part: Box::new(t),
@@ -150,7 +150,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 if i != 0 {
                     ui.separator();
                 }
-                let mut name = key.clone();
+                let mut name = key.to_string();
                 if let WorkingRenameKey::CompVert(ref name2) = self3.state.ui.working_key
                     && *name2 == name
                 {
@@ -170,7 +170,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                             name: self3.get_current_part_name().unwrap().to_string(),
                         },
                         swap: editor::DataSwap {
-                            from: VertexId::Named(key.clone()),
+                            from: VertexId::Named(key.to_string()),
                             to: VertexId::Named(name),
                         },
                     });
@@ -179,7 +179,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 }
 
                 if name != *key {
-                    self3.state.ui.working_key = WorkingRenameKey::CompVert(key.clone());
+                    self3.state.ui.working_key = WorkingRenameKey::CompVert(key.to_string());
                     self3.state.ui.working_name = Some(name);
                 }
 
@@ -213,7 +213,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                 ui.add_space(spacing);
                                 if ui.button(SMALL_X).clicked() {
                                     self3.add_history(editor::HistoryEntry::MeshPart(
-                                        light_mesh::LightMeshPartSnapshot {
+                                        LightMeshPartSnapshot {
                                             id: self3.get_current_mesh_id().unwrap().to_string(),
                                             name: self3
                                                 .get_current_part_name()
@@ -242,7 +242,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     || part2.clone(),
                     |t| {
                         self3.add_history(editor::HistoryEntry::MeshPart(
-                            light_mesh::LightMeshPartSnapshot {
+                            LightMeshPartSnapshot {
                                 id: self3.get_current_mesh_id().unwrap().to_string(),
                                 name: self3.get_current_part_name().unwrap().to_string(),
                                 part: Box::new(t),
@@ -255,7 +255,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             ui.separator();
             if ui.button(self3.data.locale.get("add-indexed-uv")).clicked() {
                 self3.add_history(editor::HistoryEntry::MeshPart(
-                    light_mesh::LightMeshPartSnapshot {
+                    LightMeshPartSnapshot {
                         id: self3.get_current_mesh_id().unwrap().to_string(),
                         name: self3.get_current_part_name().unwrap().to_string(),
                         part: Box::new(part.clone()),
@@ -284,7 +284,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 if i != 0 {
                     ui.separator();
                 }
-                let mut name = key.clone();
+                let mut name = key.to_string();
                 if let WorkingRenameKey::NamedUv(ref name2) = self3.state.ui.working_key
                     && *name2 == name
                 {
@@ -309,7 +309,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                         name: self3.get_current_part_name().unwrap().to_string(),
                                     },
                                     swap: editor::DataSwap {
-                                        from: UvId::Named(key.clone()),
+                                        from: UvId::Named(key.to_string()),
                                         to: UvId::Named(name.clone()),
                                     },
                                 });
@@ -318,13 +318,13 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                             }
                             if ui.button(SMALL_X).clicked() {
                                 self3.add_history(editor::HistoryEntry::MeshPart(
-                                    light_mesh::LightMeshPartSnapshot {
+                                    LightMeshPartSnapshot {
                                         id: self3.get_current_mesh_id().unwrap().to_string(),
                                         name: self3.get_current_part_name().unwrap().to_string(),
                                         part: Box::new(part2.clone()),
                                     },
                                 ));
-                                part2.delete_uvs([UvId::Named(key.clone())]);
+                                part2.delete_uvs([UvId::Named(key.to_string())]);
                                 self3.rebuild_meshes(gl);
                                 return true;
                             }
@@ -337,7 +337,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 }
 
                 if name != *key {
-                    self3.state.ui.working_key = WorkingRenameKey::NamedUv(key.clone());
+                    self3.state.ui.working_key = WorkingRenameKey::NamedUv(key.to_string());
                     self3.state.ui.working_name = Some(name);
                 }
 
@@ -348,7 +348,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     || part2.clone(),
                     |t| {
                         self3.add_history(editor::HistoryEntry::MeshPart(
-                            light_mesh::LightMeshPartSnapshot {
+                            LightMeshPartSnapshot {
                                 id: self3.get_current_mesh_id().unwrap().to_string(),
                                 name: self3.get_current_part_name().unwrap().to_string(),
                                 part: Box::new(t),
@@ -366,13 +366,13 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             );
             if let Some(name) = new_uv {
                 self3.add_history(editor::HistoryEntry::MeshPart(
-                    light_mesh::LightMeshPartSnapshot {
+                    LightMeshPartSnapshot {
                         id: self3.get_current_mesh_id().unwrap().to_string(),
                         name: self3.get_current_part_name().unwrap().to_string(),
                         part: Box::new(part.clone()),
                     },
                 ));
-                part.uvs.named.insert(name, Vec2::ZERO);
+                part.uvs.named.insert_with_name(name, Vec2::ZERO);
             }
         }
 
@@ -402,7 +402,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                 ui.add_space(spacing);
                                 if ui.button(SMALL_X).clicked() {
                                     self3.add_history(editor::HistoryEntry::MeshPart(
-                                        light_mesh::LightMeshPartSnapshot {
+                                        LightMeshPartSnapshot {
                                             id: self3.get_current_mesh_id().unwrap().to_string(),
                                             name: self3
                                                 .get_current_part_name()
@@ -431,7 +431,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     || part2.clone(),
                     |t| {
                         self3.add_history(editor::HistoryEntry::MeshPart(
-                            light_mesh::LightMeshPartSnapshot {
+                            LightMeshPartSnapshot {
                                 id: self3.get_current_mesh_id().unwrap().to_string(),
                                 name: self3.get_current_part_name().unwrap().to_string(),
                                 part: Box::new(t),
@@ -447,7 +447,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 .clicked()
             {
                 self3.add_history(editor::HistoryEntry::MeshPart(
-                    light_mesh::LightMeshPartSnapshot {
+                    LightMeshPartSnapshot {
                         id: self3.get_current_mesh_id().unwrap().to_string(),
                         name: self3.get_current_part_name().unwrap().to_string(),
                         part: Box::new(part.clone()),
@@ -476,7 +476,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 if i != 0 {
                     ui.separator();
                 }
-                let mut name = key.clone();
+                let mut name = key.to_string();
                 if let WorkingRenameKey::NamedNorm(ref name2) = self3.state.ui.working_key
                     && *name2 == name
                 {
@@ -501,7 +501,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                         name: self3.get_current_part_name().unwrap().to_string(),
                                     },
                                     swap: editor::DataSwap {
-                                        from: NormalId::Named(key.clone()),
+                                        from: NormalId::Named(key.to_string()),
                                         to: NormalId::Named(name.clone()),
                                     },
                                 });
@@ -510,13 +510,13 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                             }
                             if ui.button(SMALL_X).clicked() {
                                 self3.add_history(editor::HistoryEntry::MeshPart(
-                                    light_mesh::LightMeshPartSnapshot {
+                                    LightMeshPartSnapshot {
                                         id: self3.get_current_mesh_id().unwrap().to_string(),
                                         name: self3.get_current_part_name().unwrap().to_string(),
                                         part: Box::new(part2.clone()),
                                     },
                                 ));
-                                part2.delete_normals([NormalId::Named(key.clone())]);
+                                part2.delete_normals([NormalId::Named(key.to_string())]);
                                 self3.rebuild_meshes(gl);
                             }
                             false
@@ -528,7 +528,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 };
 
                 if name != *key {
-                    self3.state.ui.working_key = WorkingRenameKey::NamedNorm(key.clone());
+                    self3.state.ui.working_key = WorkingRenameKey::NamedNorm(key.to_string());
                     self3.state.ui.working_name = Some(name);
                 }
 
@@ -539,7 +539,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     || part2.clone(),
                     |t| {
                         self3.add_history(editor::HistoryEntry::MeshPart(
-                            light_mesh::LightMeshPartSnapshot {
+                            LightMeshPartSnapshot {
                                 id: self3.get_current_mesh_id().unwrap().to_string(),
                                 name: self3.get_current_part_name().unwrap().to_string(),
                                 part: Box::new(t),
@@ -556,13 +556,13 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             );
             if let Some(name) = new_norm {
                 self3.add_history(editor::HistoryEntry::MeshPart(
-                    light_mesh::LightMeshPartSnapshot {
+                    LightMeshPartSnapshot {
                         id: self3.get_current_mesh_id().unwrap().to_string(),
                         name: self3.get_current_part_name().unwrap().to_string(),
                         part: Box::new(part.clone()),
                     },
                 ));
-                part.normals.named.insert(name, Vec3::Y);
+                part.normals.named.insert_with_name(name, Vec3::Y);
             }
         }
 
@@ -585,7 +585,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 if i != 0 {
                     ui.separator();
                 }
-                let mut name = key.clone();
+                let mut name = key.to_string();
                 if let WorkingRenameKey::CompNorm(ref name2) = self3.state.ui.working_key
                     && *name2 == name
                 {
@@ -610,7 +610,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                         name: self3.get_current_part_name().unwrap().to_string(),
                                     },
                                     swap: editor::DataSwap {
-                                        from: NormalId::Named(key.clone()),
+                                        from: NormalId::Named(key.to_string()),
                                         to: NormalId::Named(name.clone()),
                                     },
                                 });
@@ -619,13 +619,13 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                             }
                             if ui.button(SMALL_X).clicked() {
                                 self3.add_history(editor::HistoryEntry::MeshPart(
-                                    light_mesh::LightMeshPartSnapshot {
+                                    LightMeshPartSnapshot {
                                         id: self3.get_current_mesh_id().unwrap().to_string(),
                                         name: self3.get_current_part_name().unwrap().to_string(),
                                         part: Box::new(part2.clone()),
                                     },
                                 ));
-                                part2.delete_normals([NormalId::Named(key.clone())]);
+                                part2.delete_normals([NormalId::Named(key.to_string())]);
                                 self3.rebuild_meshes(gl);
                             }
                             false
@@ -637,7 +637,7 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 }
 
                 if name != *key {
-                    self3.state.ui.working_key = WorkingRenameKey::CompNorm(key.clone());
+                    self3.state.ui.working_key = WorkingRenameKey::CompNorm(key.to_string());
                     self3.state.ui.working_name = Some(name);
                 }
 
@@ -658,16 +658,16 @@ pub fn draw_edit_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                 .show_ui(ui, |ui| {
                                     for name in part2.get_valid_vertex_ids() {
                                         let disp = match &name {
-                                            VertexId::Named(n) => n.to_string(),
-                                            VertexId::Index(i) => format!("{i}"),
+                                            VertexIdRef::Named(n) => n.to_string(),
+                                            VertexIdRef::Index(i) => format!("{i}"),
                                         };
-                                        ui.selectable_value(id, name, disp);
+                                        ui.selectable_value(id, name.to_id(), disp);
                                     }
                                 });
 
                             if *id != check {
                                 self3.add_history(editor::HistoryEntry::MeshPart(
-                                    light_mesh::LightMeshPartSnapshot {
+                                    LightMeshPartSnapshot {
                                         id: self3.get_current_mesh_id().unwrap().to_string(),
                                         name: self3.get_current_part_name().unwrap().to_string(),
                                         part: Box::new(part2.clone()),
@@ -739,7 +739,7 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
     {
         let rd2 = RefDuper;
         let part2 = unsafe { rd2.detach_mut_ref(part) };
-        let verts2: Vec<&VertexId> = verts.iter().collect();
+        let verts2: Vec<VertexIdRef> = verts.iter().map(VertexId::as_id_ref).collect();
         let mut values: Vec<&mut Vec3> = part.filter_non_compute_vertices(&verts2).collect();
         let w2 = (w - ui.spacing().item_spacing.x) / 2.;
         let w3 = (w - ui.spacing().item_spacing.x * 2.) / 3.;
@@ -752,7 +752,7 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             || part2.clone(),
             |t| {
                 self3.add_history(editor::HistoryEntry::MeshPart(
-                    light_mesh::LightMeshPartSnapshot {
+                    LightMeshPartSnapshot {
                         id: self3.get_current_mesh_id().unwrap().to_string(),
                         name: self3.get_current_part_name().unwrap().to_string(),
                         part: Box::new(t),
@@ -764,18 +764,18 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
 
         enum VertVal<'a> {
             V3(&'a mut Vec3),
-            C3(&'a mut ComputeVertex),
+            C3(&'a mut ComputeVertexData),
         }
 
         if verts.len() == 1
             && let [vert] = verts2.as_slice()
         {
             match match *vert {
-                VertexId::Index(i) => {
+                VertexIdRef::Index(i) => {
                     ui.label(format!("{i}"));
-                    VertVal::V3(part.vertices.indexed.get_mut(*i).unwrap())
+                    VertVal::V3(part.vertices.indexed.get_mut(i).unwrap())
                 }
-                VertexId::Named(n) => {
+                VertexIdRef::Named(n) => {
                     ui.label(n);
                     part.vertices
                         .named
@@ -793,7 +793,7 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         || part2.clone(),
                         |t| {
                             self3.add_history(editor::HistoryEntry::MeshPart(
-                                light_mesh::LightMeshPartSnapshot {
+                                LightMeshPartSnapshot {
                                     id: self3.get_current_mesh_id().unwrap().to_string(),
                                     name: self3.get_current_part_name().unwrap().to_string(),
                                     part: Box::new(t),
@@ -805,7 +805,7 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 }
                 VertVal::C3(c3) => {
                     ui.label(self3.data.locale.get("compute-position"));
-                    let VertexId::Named(key) = vert else {
+                    let VertexIdRef::Named(key) = vert else {
                         unreachable!()
                     };
                     compute_vertex_row(ui, (w2, w3), c3, key, part2, self3, gl);
@@ -823,21 +823,21 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             );
             if let Some(name) = comp_name {
                 self3.add_history(editor::HistoryEntry::MeshPart(
-                    light_mesh::LightMeshPartSnapshot {
+                    LightMeshPartSnapshot {
                         id: self3.get_current_mesh_id().unwrap().to_string(),
                         name: self3.get_current_part_name().unwrap().to_string(),
                         part: Box::new(part2.clone()),
                     },
                 ));
-                let vert = ComputeVertex {
-                    points: [(*v1).clone(), (*v2).clone()],
+                let vert = ComputeVertexData {
+                    points: [v1.to_id(), v2.to_id()],
                     function: Easing::linear(),
                     delta: Some(0.5),
                     x: None,
                     y: None,
                     z: None,
                 };
-                let _ = part2.vertices.compute.insert(name, vert);
+                let _ = part2.vertices.compute.insert_with_name(name, vert);
                 self3.rebuild_meshes(gl);
             }
         }
@@ -845,7 +845,7 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
         let part3 = unsafe { rd2.detach_mut_ref(part2) };
         let part4 = unsafe { rd2.detach_mut_ref(part2) };
         let mut tris: Vec<_> = part3
-            .filter_triangles(&verts2)
+            .filter_triangles_reductive_mut(&verts2)
             .map(|tri| {
                 let [a, b, c] = &mut tri.vertices;
                 (
@@ -867,12 +867,12 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             let mut v3 = *v3;
 
             let hint = if tris.len() == 1
-                && let Some(tri) = part4.filter_triangles(&[v1, v2, v3]).next()
+                && let Some(tri) = part4.filter_triangles_reductive_mut([v1, v2, v3]).next()
             {
                 let [a, b, c] = &tri.vertices;
-                v1 = &a.vertex;
-                v2 = &b.vertex;
-                v3 = &c.vertex;
+                v1 = a.vertex.as_id_ref();
+                v2 = b.vertex.as_id_ref();
+                v3 = c.vertex.as_id_ref();
                 "add-compute-normal-wound"
             } else {
                 "add-compute-normal"
@@ -883,16 +883,16 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             ui.add_sized([w, BUTTON_ROW_HEIGHT], TextInput::new(hint, &mut comp_name));
             if let Some(name) = comp_name {
                 self3.add_history(editor::HistoryEntry::MeshPart(
-                    light_mesh::LightMeshPartSnapshot {
+                    LightMeshPartSnapshot {
                         id: self3.get_current_mesh_id().unwrap().to_string(),
                         name: self3.get_current_part_name().unwrap().to_string(),
                         part: Box::new(part2.clone()),
                     },
                 ));
-                let norm = ComputeNormal {
-                    points: [(*v1).clone(), (*v2).clone(), (*v3).clone()],
+                let norm = ComputeNormalData {
+                    points: [v1.to_id(), v2.to_id(), v3.to_id()],
                 };
-                let _ = part2.normals.compute.insert(name, norm);
+                let _ = part2.normals.compute.insert_with_name(name, norm);
                 self3.rebuild_meshes(gl);
             }
         }
@@ -910,15 +910,15 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         .show_ui(ui, |ui| {
                             for name in part.get_valid_normal_ids() {
                                 let disp = match &name {
-                                    NormalId::Named(n) => n.to_string(),
-                                    NormalId::Index(i) => format!("{i}"),
+                                    NormalIdRef::Named(n) => n.to_string(),
+                                    NormalIdRef::Index(i) => format!("{i}"),
                                 };
-                                ui.selectable_value(&mut normal, name.clone(), disp);
+                                ui.selectable_value(&mut normal, name.to_id(), disp);
                             }
                         });
                     if normal != NormalId::Named(String::new()) {
                         self3.add_history(editor::HistoryEntry::MeshPart(
-                            light_mesh::LightMeshPartSnapshot {
+                            LightMeshPartSnapshot {
                                 id: self3.get_current_mesh_id().unwrap().to_string(),
                                 name: self3.get_current_part_name().unwrap().to_string(),
                                 part: Box::new(part.clone()),
@@ -942,15 +942,15 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         .show_ui(ui, |ui| {
                             for name in part.get_valid_uv_ids() {
                                 let disp = match &name {
-                                    UvId::Named(n) => n.to_string(),
-                                    UvId::Index(i) => format!("{i}"),
+                                    UvIdRef::Named(n) => n.to_string(),
+                                    UvIdRef::Index(i) => format!("{i}"),
                                 };
-                                ui.selectable_value(&mut uv, name.clone(), disp);
+                                ui.selectable_value(&mut uv, name.to_id(), disp);
                             }
                         });
                     if uv != UvId::Named(String::new()) {
                         self3.add_history(editor::HistoryEntry::MeshPart(
-                            light_mesh::LightMeshPartSnapshot {
+                            LightMeshPartSnapshot {
                                 id: self3.get_current_mesh_id().unwrap().to_string(),
                                 name: self3.get_current_part_name().unwrap().to_string(),
                                 part: Box::new(part.clone()),
@@ -975,7 +975,7 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     });
                 if !mat.is_empty() {
                     self3.add_history(editor::HistoryEntry::MeshPart(
-                        light_mesh::LightMeshPartSnapshot {
+                        LightMeshPartSnapshot {
                             id: self3.get_current_mesh_id().unwrap().to_string(),
                             name: self3.get_current_part_name().unwrap().to_string(),
                             part: Box::new(part.clone()),
@@ -1002,7 +1002,7 @@ pub fn draw_edit_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 .clicked()
         {
             self3.add_history(editor::HistoryEntry::MeshPart(
-                light_mesh::LightMeshPartSnapshot {
+                LightMeshPartSnapshot {
                     id: self3.get_current_mesh_id().unwrap().to_string(),
                     name: self3.get_current_part_name().unwrap().to_string(),
                     part: Box::new(part.clone()),

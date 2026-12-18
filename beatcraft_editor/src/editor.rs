@@ -24,7 +24,7 @@ use crate::data::map_editing::object_data::ObjectSource;
 use crate::data::mesh::EnvPlacementDataExt;
 #[cfg(feature = "mesh-editor")]
 use crate::keymap::ContextGuard;
-use crate::light_mesh::{LightMesh, Part};
+use beatcraft_renderlib::light_mesh::{LightMesh, Part};
 #[cfg(feature = "mesh-editor")]
 use crate::light_mesh::{
     LightMeshMetaSnapshot, LightMeshPartSnapshot, LightMeshPlacementSnapshot, LightMeshSnapshot,
@@ -47,6 +47,7 @@ use beatmap_core::beatmap::timeline::{ObjectId, PrecomputedGameObject, Timeline}
 use beatmap_core::beatmap::{BombNote, ChainNote, ColorNote, ObjectType, Obstacle};
 #[cfg(feature = "mapper")]
 use bs_mapping_data::AudioDataFile;
+use crate::light_mesh::VerticesExt;
 
 #[derive(Copy, Clone)]
 pub struct Camera {
@@ -311,8 +312,12 @@ impl Default for ViewPlacement {
     }
 }
 
-impl LightMesh {
-    pub fn into_view_mesh(self, path: PathBuf, gl: &Context, renderer: &Renderer) -> ViewMesh {
+pub trait LightMeshExt: Sized {
+    fn into_view_mesh(self, path: PathBuf, gl: &Context, renderer: &Renderer) -> ViewMesh;
+}
+
+impl LightMeshExt for LightMesh {
+    fn into_view_mesh(self, path: PathBuf, gl: &Context, renderer: &Renderer) -> ViewMesh {
         let mut v = ViewMesh::new(path, self);
         v.rebuild(gl, renderer);
         v
@@ -340,7 +345,6 @@ impl ViewMesh {
         texture_paths: &HashMap<String, PathBuf>,
         atlas_map: &HashMap<PathBuf, Vec4>,
     ) {
-        self.data.rebuild();
         let v = mem::take(&mut self.gpu_bufs.0);
         self.gpu_bufs.0 = GpuMesh::set_from_hashmap(
             gl,
@@ -809,6 +813,15 @@ pub struct DataSwap<T: std::fmt::Debug + PartialEq + Eq + Clone> {
     pub to: T,
 }
 
+impl<T: std::fmt::Debug + PartialEq + Eq + Clone> DataSwap<T> {
+    pub fn as_render_rename<'v, V>(&'v self, modifier: impl Fn(&'v T) -> V) -> beatcraft_renderlib::light_mesh::Rename<V> {
+        beatcraft_renderlib::light_mesh::Rename {
+            from: modifier(&self.from),
+            to: modifier(&self.to),
+        }
+    }
+}
+
 #[cfg(feature = "mesh-editor")]
 impl<T: std::fmt::Debug + PartialEq + Eq + Clone> DataSwap<T> {
     fn invert(self) -> Self {
@@ -975,7 +988,7 @@ impl History {
             #[cfg(feature = "mesh-editor")]
             HistoryEntry::MeshPart(LightMeshPartSnapshot { id, name, part }) => {
                 let m = editor.view.meshes.get_mut(&id).unwrap().as_mut().unwrap();
-                let current = m.data.parts.insert(name.clone(), *part).unwrap();
+                let current = m.data.parts.insert_with_name(name.clone(), *part).unwrap();
                 editor.render.renderer.rebuild_atlases(gl);
                 let texture_paths = editor.render.renderer.texture_paths.clone();
                 let atlas_map = editor.render.renderer.atlas_map.clone();
@@ -1704,12 +1717,12 @@ impl App {
                         && let Some(sel) = self.editor.mesh.as_deref()
                         && let Some(Some(mesh)) = self.view.meshes.get(sel)
                     {
-                        if mesh.data.part_names.is_empty() {
+                        let c = mesh.data.part_names().count();
+                        if c == 0 {
                             self.editor.part = None;
                         } else {
-                            let l = mesh.data.part_names.len();
                             self.editor.part =
-                                Some(self.editor.part.map(|x| (x + l - 1) % l).unwrap_or(0));
+                                Some(self.editor.part.map(|x| (x + c - 1) % c).unwrap_or(0));
                         }
                         self.selection = Selection::None;
                         self.upload_selection_points(gl);
@@ -1718,13 +1731,14 @@ impl App {
                         && let Some(sel) = self.editor.mesh.as_deref()
                         && let Some(Some(mesh)) = self.view.meshes.get(sel)
                     {
-                        if mesh.data.part_names.is_empty() {
+                        let c = mesh.data.part_names().count();
+                        if c == 0 {
                             self.editor.part = None;
                         } else {
                             self.editor.part = Some(
                                 self.editor
                                     .part
-                                    .map(|x| (x + 1) % mesh.data.part_names.len())
+                                    .map(|x| (x + 1) % c)
                                     .unwrap_or(0),
                             );
                         }
@@ -2215,9 +2229,8 @@ impl App {
         let sel = self.editor.mesh.as_deref()?;
         let mesh = self.view.meshes.get(sel)?.as_ref()?;
         mesh.data
-            .part_names
-            .get(self.editor.part?)
-            .map(|x| x.as_str())
+            .part_names()
+            .nth(self.editor.part?)
     }
 
     pub fn get_current_part(&self) -> Option<(&str, &str, &Part)> {
@@ -2260,12 +2273,12 @@ impl App {
         match &rename {
             Rename::DataTag { view_id, swap } => {
                 if let Some(Some(vm)) = self.view.meshes.get_mut(view_id) {
-                    vm.data.rename_data(swap);
+                    vm.data.rename_data(swap.as_render_rename(|s| s.as_str()))?;
                 }
             }
             Rename::Part { view_id, swap } => {
                 if let Some(Some(vm)) = self.view.meshes.get_mut(view_id) {
-                    vm.data.rename_part(swap);
+                    vm.data.rename_part(swap.as_render_rename(|s| s.as_str()))?;
                     if let Some(s) = vm.gpu_bufs.0.remove(&swap.from) {
                         vm.gpu_bufs.0.insert(swap.to.clone(), s);
                     }
@@ -2273,17 +2286,17 @@ impl App {
             }
             Rename::Vertex { part, swap } => {
                 if let Some(Some(vm)) = self.view.meshes.get_mut(&part.view_id) {
-                    vm.data.rename_vertex(part.name.as_str(), swap)?
+                    vm.data.rename_vertex(part.name.as_str(), swap.as_render_rename(|i| i.as_id_ref()))?
                 }
             }
             Rename::Uv { part, swap } => {
                 if let Some(Some(vm)) = self.view.meshes.get_mut(&part.view_id) {
-                    vm.data.rename_uv(part.name.as_str(), swap)?
+                    vm.data.rename_uv(part.name.as_str(), swap.as_render_rename(|i| i.as_id_ref()))?
                 }
             }
             Rename::Normal { part, swap } => {
                 if let Some(Some(vm)) = self.view.meshes.get_mut(&part.view_id) {
-                    vm.data.rename_normal(part.name.as_str(), swap)?
+                    vm.data.rename_normal(part.name.as_str(), swap.as_render_rename(|i| i.as_id_ref()))?
                 }
             }
         }

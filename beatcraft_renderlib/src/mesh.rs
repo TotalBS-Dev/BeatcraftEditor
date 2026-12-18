@@ -18,6 +18,65 @@ pub enum VertexId {
     Named(String),
 }
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum VertexIdRef<'s> {
+    Index(usize),
+    Named(&'s str),
+}
+
+impl VertexId {
+    pub fn as_id_ref(&self) -> VertexIdRef<'_> {
+        self.into()
+    }
+}
+
+impl<'s> VertexIdRef<'s> {
+    pub fn as_id_ref(self) -> Self {
+        self
+    }
+    
+    pub fn to_id(self) -> VertexId {
+        match self {
+            Self::Index(i) => VertexId::Index(i),
+            Self::Named(n) => VertexId::Named(n.to_string()),
+        }
+    }
+}
+
+impl<'s> PartialEq<VertexIdRef<'s>> for &VertexId {
+    fn eq(&self, other: &VertexIdRef<'s>) -> bool {
+        VertexIdRef::from(*self) == *other
+    }
+}
+
+impl<'s> PartialEq<&VertexId> for VertexIdRef<'s> {
+    fn eq(&self, other: &&VertexId) -> bool {
+        VertexIdRef::from(*other) == *self
+    }
+}
+
+impl<'s> PartialEq<VertexIdRef<'s>> for VertexId {
+    fn eq(&self, other: &VertexIdRef<'s>) -> bool {
+        VertexIdRef::from(self) == *other
+    }
+}
+
+impl<'s> PartialEq<VertexId> for VertexIdRef<'s> {
+    fn eq(&self, other: &VertexId) -> bool {
+        VertexIdRef::from(other) == *self
+    }
+}
+
+
+impl<'s> From<&'s VertexId> for VertexIdRef<'s> {
+    fn from(value: &'s VertexId) -> Self {
+        match value {
+            VertexId::Index(i) => Self::Index(*i),
+            VertexId::Named(n) => Self::Named(n),
+        }
+    }
+}
+
 impl Display for VertexId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -27,17 +86,69 @@ impl Display for VertexId {
     }
 }
 
-impl AsRef<VertexId> for VertexId {
-    fn as_ref(&self) -> &VertexId {
-        self
-    }
-}
-
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq, Clone, Hash)]
 #[serde(untagged)]
 pub enum UvId {
     Index(usize),
     Named(String),
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum UvIdRef<'s> {
+    Index(usize),
+    Named(&'s str),
+}
+
+impl UvId {
+    pub fn as_id_ref(&self) -> UvIdRef<'_> {
+        self.into()
+    }
+}
+
+impl<'s> UvIdRef<'s> {
+    pub fn as_id_ref(self) -> Self {
+        self
+    }
+    
+    pub fn to_id(self) -> UvId {
+        match self {
+            Self::Index(i) => UvId::Index(i),
+            Self::Named(n) => UvId::Named(n.to_string()),
+        }
+    }
+}
+
+impl<'s> PartialEq<UvIdRef<'s>> for &UvId {
+    fn eq(&self, other: &UvIdRef<'s>) -> bool {
+        UvIdRef::from(*self) == *other
+    }
+}
+
+impl<'s> PartialEq<&UvId> for UvIdRef<'s> {
+    fn eq(&self, other: &&UvId) -> bool {
+        UvIdRef::from(*other) == *self
+    }
+}
+
+impl<'s> PartialEq<UvIdRef<'s>> for UvId {
+    fn eq(&self, other: &UvIdRef<'s>) -> bool {
+        UvIdRef::from(self) == *other
+    }
+}
+
+impl<'s> PartialEq<UvId> for UvIdRef<'s> {
+    fn eq(&self, other: &UvId) -> bool {
+        UvIdRef::from(other) == *self
+    }
+}
+
+impl<'s> From<&'s UvId> for UvIdRef<'s> {
+    fn from(value: &'s UvId) -> Self {
+        match value {
+            UvId::Index(i) => Self::Index(*i),
+            UvId::Named(n) => Self::Named(n),
+        }
+    }
 }
 
 impl Display for UvId {
@@ -49,17 +160,69 @@ impl Display for UvId {
     }
 }
 
-impl AsRef<UvId> for UvId {
-    fn as_ref(&self) -> &UvId {
-        self
-    }
-}
-
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq, Clone, Hash)]
 #[serde(untagged)]
 pub enum NormalId {
     Index(usize),
     Named(String),
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum NormalIdRef<'s> {
+    Index(usize),
+    Named(&'s str),
+}
+
+impl NormalId {
+    pub fn as_id_ref(&self) -> NormalIdRef<'_> {
+        self.into()
+    }
+}
+
+impl<'s> NormalIdRef<'s> {
+    pub fn as_id_ref(self) -> Self {
+        self
+    }
+    
+    pub fn to_id(self) -> NormalId {
+        match self {
+            Self::Index(i) => NormalId::Index(i),
+            Self::Named(n) => NormalId::Named(n.to_string()),
+        }
+    }
+}
+
+impl<'s> PartialEq<NormalIdRef<'s>> for &NormalId {
+    fn eq(&self, other: &NormalIdRef<'s>) -> bool {
+        NormalIdRef::from(*self) == *other
+    }
+}
+
+impl<'s> PartialEq<&NormalId> for NormalIdRef<'s> {
+    fn eq(&self, other: &&NormalId) -> bool {
+        NormalIdRef::from(*other) == *self
+    }
+}
+
+impl<'s> PartialEq<NormalIdRef<'s>> for NormalId {
+    fn eq(&self, other: &NormalIdRef<'s>) -> bool {
+        NormalIdRef::from(self) == *other
+    }
+}
+
+impl<'s> PartialEq<NormalId> for NormalIdRef<'s> {
+    fn eq(&self, other: &NormalId) -> bool {
+        NormalIdRef::from(other) == *self
+    }
+}
+
+impl<'s> From<&'s NormalId> for NormalIdRef<'s> {
+    fn from(value: &'s NormalId) -> Self {
+        match value {
+            NormalId::Index(i) => Self::Index(*i),
+            NormalId::Named(n) => Self::Named(n),
+        }
+    }
 }
 
 impl Display for NormalId {
@@ -68,12 +231,6 @@ impl Display for NormalId {
             NormalId::Index(i) => i.fmt(f),
             NormalId::Named(n) => n.fmt(f),
         }
-    }
-}
-
-impl AsRef<NormalId> for NormalId {
-    fn as_ref(&self) -> &NormalId {
-        self
     }
 }
 
@@ -133,7 +290,7 @@ pub enum TriangleEntry {
     StateSet(StateSet),
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct ComputeVertexData {
     pub points: [VertexId; 2],
     #[serde(default, skip_serializing_if = "Easing::is_linear")]
@@ -148,7 +305,7 @@ pub struct ComputeVertexData {
     pub z: Option<f32>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash)]
 #[serde(transparent)]
 pub struct ComputeNormalData {
     pub points: [VertexId; 3],

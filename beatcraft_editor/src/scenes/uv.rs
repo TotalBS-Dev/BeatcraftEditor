@@ -4,15 +4,14 @@ use std::path::Path;
 use eframe::glow;
 use egui::Ui;
 use indexmap::IndexMap;
-
+use beatcraft_renderlib::light_mesh::Triangle;
 use crate::editor::{App, Selection};
-use crate::light_mesh::Triangle;
 use crate::widgets::math_values::MathDragValue;
 use crate::{
     BUTTON_ROW_HEIGHT, ContextScrollExt, RefDuper, UV_HIT_RADIUS, UV_VERT_COLORS, editor,
     get_or_load_texture, light_mesh, screen_to_uv, snap_uv, uv_to_screen,
 };
-use beatcraft_renderlib::mesh::UvId;
+use beatcraft_renderlib::mesh::{UvId, UvIdRef};
 
 pub fn draw_uv_view(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
     let rd = RefDuper;
@@ -25,7 +24,7 @@ pub fn draw_uv_view(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
         && let sel = sel.to_string()
         && let Some(part) = s3.get_current_part_mut()
         && let part2 = unsafe { rd.detach_mut_ref(part) }
-        && let tris = part2.filter_triangles(verts).collect::<Vec<_>>()
+        && let tris = part2.filter_triangles_reductive_mut(verts).collect::<Vec<_>>()
         && !tris.is_empty()
     {
         let mesh = unsafe { rd.detach_mut_ref(&mut v_mesh.data) };
@@ -38,13 +37,13 @@ pub fn draw_uv_view(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             })
             .collect::<HashSet<_>>()
             .iter()
-            .filter_map(|id| mesh.textures.get(&id.to_string()).map(|v| (id, v)))
+            .filter_map(|id| mesh.textures.iter().find_map(|t| (t.index == *id).then_some(t.identifier.as_str())).map(|v| (id, v)))
             .filter_map(|(n, id)| {
                 s.render
                     .renderer
                     .texture_paths
                     .get(id)
-                    .map(|p| (*n, id.as_str(), p.as_path()))
+                    .map(|p| (*n, id, p.as_path()))
             })
             .collect::<Vec<(u8, &str, &Path)>>();
 
@@ -435,7 +434,7 @@ pub fn draw_uv_view(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                     }
                                 });
 
-                                let valid_ids: Vec<UvId> = part.get_valid_uv_ids().collect();
+                                let valid_ids: Vec<UvIdRef> = part.get_valid_uv_ids().collect();
                                 let current = &mut tri.vertices[vi].uv;
                                 let old = current.clone();
                                 egui::ComboBox::new(("uv_id_combo", vi), "")
@@ -446,7 +445,7 @@ pub fn draw_uv_view(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                         for id in &valid_ids {
                                             ui.selectable_value(
                                                 current,
-                                                id.clone(),
+                                                id.to_id(),
                                                 format!("{:?}", id),
                                             );
                                         }

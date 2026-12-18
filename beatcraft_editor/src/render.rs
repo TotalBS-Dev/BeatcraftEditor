@@ -5,17 +5,14 @@ use std::time::Instant;
 
 #[cfg(feature = "mapper")]
 use crate::beatmap::render::BeatmapRenderer;
-use crate::light_mesh::{LightMesh, Part, Triangle, Vertex};
 use crate::{DB_RENDER, RefDuper};
 use beatcraft_renderlib::mesh::{MaterialData, ShaderSettingsData};
-use beatcraft_renderlib::shader_data::{
-    BillboardDesc, ColorLayer, InstanceData, MaterialData as MatData, MaterialFlags, MaterialType,
-    RenderMode, RenderPass,
-};
+use beatcraft_renderlib::shader_data::{BillboardDescriptor, ColorLayer, InstanceData, MaterialData as MatData, MaterialFlags, MaterialType, RenderMode, RenderPass};
 use beatmap_core::proc::hex;
 use eframe::glow::{self, HasContext, NativeProgram, SHADER_STORAGE_BUFFER};
 use glam::{FloatExt, Mat3, Mat4, Quat, Vec2, Vec3, Vec4, Vec4Swizzles};
-use indexmap::IndexMap;
+use beatcraft_renderlib::light_mesh::{LightMesh, Part, PlacementDataRemap, TextureEntry, Triangle, Vertex};
+use beatcraft_renderlib::named_set::{Named, NamedSet};
 
 static MISSING_TEXTURE_BYTES: &[u8] = include_bytes!("./assets/textures/missing.png");
 
@@ -111,7 +108,7 @@ impl GpuMesh {
         normal_vs: &[Vec4],
         material_data: &[MatData],
         point_positions: &[Vec3],
-        billboard_data: &[BillboardDesc],
+        billboard_data: &[BillboardDescriptor],
     ) {
         let span = tracing::trace_span!("mesh-rebuild");
         let _guard = span.enter();
@@ -173,7 +170,7 @@ impl GpuMesh {
         normal_vs: &[Vec4],
         material_data: &[beatcraft_renderlib::shader_data::MaterialData],
         point_positions: &[Vec3],
-        billboard_data: &[BillboardDesc],
+        billboard_data: &[BillboardDescriptor],
     ) -> Self {
         let span = tracing::debug_span!("new-mesh");
         let _guard = span.enter();
@@ -358,12 +355,12 @@ impl GpuMesh {
         gl: &glow::Context,
         mesh: &LightMesh,
         mut gpu_meshes: HashMap<String, Self>,
-        mesh_textures: &IndexMap<String, String>,
+        mesh_textures: &Vec<TextureEntry>,
         texture_paths: &HashMap<String, PathBuf>,
         atlas_map: &HashMap<PathBuf, Vec4>,
     ) -> HashMap<String, Self> {
         let mut out = HashMap::new();
-        for (name, part) in mesh.parts.iter() {
+        for Named { name, data: part } in mesh.parts.iter() {
             let mut gpu_mesh = gpu_meshes
                 .remove(name)
                 .unwrap_or_else(|| GpuMesh::new(gl, &[], &[], &[], &[], &[]));
@@ -406,11 +403,11 @@ impl GpuMesh {
         materials: &mut Vec<MatData>,
         part: &Part,
         shader_settings: Option<&ShaderSettingsData>,
-        data: &IndexMap<String, MaterialData>,
+        data: &NamedSet<MaterialData>,
         transform: &Mat4,
         bb_idx: Option<u8>,
-        remap_data: &IndexMap<String, String>,
-        mesh_textures: &IndexMap<String, String>,
+        remap_data: &Vec<PlacementDataRemap>,
+        mesh_textures: &Vec<TextureEntry>,
         texture_paths: &HashMap<String, PathBuf>,
         atlas_map: &HashMap<PathBuf, Vec4>,
     ) {
@@ -466,8 +463,8 @@ impl GpuMesh {
             ];
 
             let material_key = match material {
-                Some(mat) => Some(if let Some(remap) = remap_data.get(mat) {
-                    remap.as_str()
+                Some(mat) => Some(if let Some(remap) = remap_data.iter().find_map(|r| (r.from == *mat).then_some(r.to.as_str())) {
+                    remap
                 } else {
                     mat.as_str()
                 }),
@@ -476,7 +473,7 @@ impl GpuMesh {
 
             let tex_path: Option<&PathBuf> = data
                 .get(material_key.unwrap_or("default"))
-                .and_then(|mat_data| mesh_textures.get(&mat_data.texture.to_string()))
+                .and_then(|mat_data| mesh_textures.iter().find_map(|t| (t.index == mat_data.texture).then_some(t.identifier.as_str())))
                 .and_then(|asset_key| texture_paths.get(asset_key));
 
             let remap = |uv: Vec2| -> Vec2 {
@@ -516,17 +513,13 @@ impl GpuMesh {
             normal_vs.extend_from_slice(&norms);
 
             let material = match material {
-                Some(mat) => Some(if let Some(remap) = remap_data.get(mat) {
-                    remap.as_str()
+                Some(mat) => Some(if let Some(remap) = remap_data.iter().find_map(|r| (r.from == *mat).then_some(r.to.as_str())) {
+                    remap
                 } else {
                     mat.as_str()
                 }),
                 None => None,
             };
-
-            let f0 = (*f0).unwrap_or(MaterialFlags::new());
-            let f1 = (*f1).unwrap_or(MaterialFlags::new());
-            let f2 = (*f2).unwrap_or(MaterialFlags::new());
 
             if let Some(MaterialData {
                 material,
@@ -535,14 +528,14 @@ impl GpuMesh {
             }) = data.get(material.unwrap_or("default"))
                 && *material != MaterialType::Solid
             {
-                let mat0 = MatData::new(*color, *material, flags | f0);
-                let mat1 = MatData::new(*color, *material, flags | f1);
-                let mat2 = MatData::new(*color, *material, flags | f2);
+                let mat0 = MatData::new(*color, *material, flags | *f0);
+                let mat1 = MatData::new(*color, *material, flags | *f1);
+                let mat2 = MatData::new(*color, *material, flags | *f2);
                 materials.extend_from_slice(&[mat0, mat1, mat2]);
             } else {
-                let mat0 = MatData::new(ColorLayer::OutOfBounds, MaterialType::Solid, flags | f0);
-                let mat1 = MatData::new(ColorLayer::OutOfBounds, MaterialType::Solid, flags | f1);
-                let mat2 = MatData::new(ColorLayer::OutOfBounds, MaterialType::Solid, flags | f2);
+                let mat0 = MatData::new(ColorLayer::OutOfBounds, MaterialType::Solid, flags | *f0);
+                let mat1 = MatData::new(ColorLayer::OutOfBounds, MaterialType::Solid, flags | *f1);
+                let mat2 = MatData::new(ColorLayer::OutOfBounds, MaterialType::Solid, flags | *f2);
                 materials.extend_from_slice(&[mat0, mat1, mat2]);
             }
         }
@@ -578,7 +571,7 @@ impl GpuMesh {
             let mat = placement.transform();
             let part = light_mesh.parts.get(&placement.part).unwrap();
             let bb_idx = placement.billboard.as_ref().map(|bb| {
-                let desc = BillboardDesc::new(bb.origin, bb.axis, bb.normal, bb.camera_lock);
+                let desc = BillboardDescriptor::new(bb.origin, bb.axis, bb.normal, bb.camera_lock);
                 if let Some((idx, _)) = billboards.iter().enumerate().find(|(_, d)| **d == desc) {
                     (idx + 1) as u8
                 } else {
@@ -655,8 +648,8 @@ impl GpuMesh {
         &mut self,
         gl: &glow::Context,
         part: &Part,
-        data: &IndexMap<String, MaterialData>,
-        mesh_textures: &IndexMap<String, String>,
+        data: &NamedSet<MaterialData>,
+        mesh_textures: &Vec<TextureEntry>,
         texture_paths: &HashMap<String, PathBuf>,
         atlas_map: &HashMap<PathBuf, Vec4>,
     ) {
@@ -674,7 +667,7 @@ impl GpuMesh {
             data,
             &Mat4::IDENTITY,
             None,
-            &IndexMap::default(),
+            &Default::default(),
             mesh_textures,
             texture_paths,
             atlas_map,

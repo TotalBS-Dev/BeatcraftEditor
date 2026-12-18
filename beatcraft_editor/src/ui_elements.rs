@@ -6,12 +6,13 @@ use egui::Ui;
 use glam::{Quat, Vec2, Vec3};
 
 use crate::editor::{self, App, RotationDisplayMode};
-use crate::light_mesh::{self, ComputeVertex, Part};
-use beatcraft_renderlib::mesh::VertexId;
+use beatcraft_renderlib::light_mesh::{self, Part};
+use beatcraft_renderlib::mesh::{ComputeVertexData, VertexId, VertexIdRef};
 use bs_mapping_data::easing::Easing;
 
 use crate::widgets::math_values::{MathDragValue, MathDragValueOpt, MultiMathValue};
 use crate::{BUTTON_ROW_HEIGHT, RefDuper};
+use crate::light_mesh::LightMeshPartSnapshot;
 
 pub fn trigger_history<T: 'static + Clone + Send + Sync>(
     ui: &mut egui::Ui,
@@ -841,8 +842,8 @@ pub fn quat_row<T: 'static + Clone + Send + Sync>(
 pub fn compute_vertex_row(
     ui: &mut Ui,
     w: (f32, f32),
-    comp: &mut ComputeVertex,
-    key: &String,
+    comp: &mut ComputeVertexData,
+    key: &str,
     part: &mut Part,
     s: &mut App,
     gl: &glow::Context,
@@ -864,16 +865,16 @@ pub fn compute_vertex_row(
                 .show_ui(ui, |ui| {
                     for name in part.get_valid_vertex_ids() {
                         let disp = match &name {
-                            VertexId::Named(n) => n.to_string(),
-                            VertexId::Index(i) => format!("{i}"),
+                            VertexIdRef::Named(n) => n.to_string(),
+                            VertexIdRef::Index(i) => format!("{i}"),
                         };
-                        ui.selectable_value(id, name, disp);
+                        ui.selectable_value(id, name.to_id(), disp);
                     }
                 });
 
             if *id != check {
                 s.add_history(editor::HistoryEntry::MeshPart(
-                    light_mesh::LightMeshPartSnapshot {
+                    LightMeshPartSnapshot {
                         id: s.get_current_mesh_id().unwrap().to_string(),
                         name: s.get_current_part_name().unwrap().to_string(),
                         part: Box::new(part.clone()),
@@ -904,12 +905,12 @@ pub fn compute_vertex_row(
     delta_function_row(
         ui,
         (&mut comp.function, &mut comp.delta, &mut vars),
-        key.as_str(),
+        key,
         (w3, w4),
         || part.clone(),
         |t| {
             s.add_history(editor::HistoryEntry::MeshPart(
-                light_mesh::LightMeshPartSnapshot {
+                LightMeshPartSnapshot {
                     id: s.get_current_mesh_id().unwrap().to_string(),
                     name: s.get_current_part_name().unwrap().to_string(),
                     part: Box::new(t),
@@ -943,7 +944,7 @@ pub fn compute_vertex_row(
         || part.clone(),
         |t| {
             s.add_history(editor::HistoryEntry::MeshPart(
-                light_mesh::LightMeshPartSnapshot {
+                LightMeshPartSnapshot {
                     id: s.get_current_mesh_id().unwrap().to_string(),
                     name: s.get_current_part_name().unwrap().to_string(),
                     part: Box::new(t),

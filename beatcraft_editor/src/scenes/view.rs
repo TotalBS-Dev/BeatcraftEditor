@@ -1,5 +1,4 @@
 use crate::editor::{ActionType, RingType, RoutineAction, SpinSide, ViewPlacement};
-use crate::renaming::light_mesh::rehash;
 use crate::render::{GridType, LIGHT_COLORS, MeshDrawCall};
 use crate::ui_elements::*;
 use crate::widgets::TextInput;
@@ -20,6 +19,7 @@ use indexmap::IndexMap;
 use indexmap::map::MutableKeys;
 use std::borrow::Cow;
 use std::fs;
+use std::hash::Hash;
 use std::sync::mpsc;
 
 pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
@@ -740,6 +740,14 @@ pub fn draw_view_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
         close_environment(s, gl);
     }
     ui.add_space(5.);
+}
+
+fn rehash<K: Eq + Hash, V>(map: IndexMap<K, V>) -> IndexMap<K, V> {
+    let mut out = IndexMap::with_capacity(map.len());
+    for (k, v) in map {
+        out.insert(k, v);
+    }
+    out
 }
 
 pub fn draw_view_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {

@@ -37,7 +37,6 @@ pub mod editor;
 pub mod keymap;
 pub mod light_mesh;
 pub mod math_interpreter;
-pub mod renaming;
 pub mod render;
 pub mod ui_elements;
 pub mod widgets;

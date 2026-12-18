@@ -1,7 +1,6 @@
 use crate::data::mesh::{MaterialTypeExt, ShaderStyleExt};
 use crate::editor::{RoutineAction, WorkingRenameKey};
-use crate::light_mesh::{self, BloomfogStyleExt, Part};
-use crate::renaming::light_mesh::rehash;
+use crate::light_mesh::{self, BloomfogStyleExt, LightMeshExt};
 use crate::render::{GridType, HandleDrawCall, MeshDrawCall, PointDrawCall};
 use crate::ui_elements::*;
 use crate::widgets::TextInput;
@@ -17,6 +16,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use indexmap::IndexMap;
 use indexmap::map::MutableKeys;
 use std::sync::mpsc;
+use beatcraft_renderlib::light_mesh::{Part, Placement, PlacementDataRemap, TextureEntry};
 
 pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
     let rd = RefDuper;
@@ -27,7 +27,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
         let rd2 = RefDuper;
         let mesh2 = unsafe { rd2.detach_mut_ref(mesh) };
         let path = mesh.path.clone();
-        let part_names = mesh.data.part_names.clone();
+        let part_names = mesh.data.part_names().map(ToString::to_string).collect::<Vec<_>>();
         let toggles = self2
             .state
             .ui
@@ -74,7 +74,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                 for name in &part_names {
                                     ui.selectable_value(
                                         &mut placement.part,
-                                        name.clone(),
+                                        name.to_string(),
                                         name.as_str(),
                                     );
                                 }
@@ -362,7 +362,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
 
                     if !pt_collapsed.0[1] {
                         let mut remap_to_remove = None;
-                        for (ri, (from, to)) in placement.remap_data.iter_mut2().enumerate() {
+                        for (ri, PlacementDataRemap { from, to }) in placement.remap_data.iter_mut().enumerate() {
                             let f = from.clone();
                             let t = to.clone();
                             ui.allocate_ui_with_layout(
@@ -388,10 +388,8 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                                 self3.rebuild_meshes(gl);
                             }
                         }
-                        let remap = std::mem::take(&mut placement.remap_data);
-                        placement.remap_data = rehash(remap);
                         if let Some(ri) = remap_to_remove {
-                            placement.remap_data.shift_remove_index(ri);
+                            placement.remap_data.remove(ri);
                             self3.rebuild_meshes(gl);
                         }
                         if ui
@@ -401,7 +399,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                             )
                             .clicked()
                         {
-                            placement.remap_data.insert(String::new(), String::new());
+                            placement.remap_data.push(PlacementDataRemap { from: String::new(), to: String::new() });
                         }
                     }
                 }
@@ -426,14 +424,14 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                     id: self3.get_current_mesh_id().unwrap().to_string(),
                     mesh: Box::new(mesh.data.clone()),
                 }));
-                mesh.data.placements.push(light_mesh::Placement {
-                    part: first.clone(),
+                mesh.data.placements.push(Placement {
+                    part: first.to_string(),
                     position: Vec3::ZERO,
                     rotation: Quat::IDENTITY,
                     scale: Vec3::ONE,
                     billboard: None,
                     shader_settings: None,
-                    remap_data: IndexMap::new(),
+                    remap_data: Default::default(),
                 });
                 self3.rebuild_meshes(gl);
             }
@@ -453,7 +451,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
 
         if !toggles.data {
             let mut data_to_remove = None;
-            let data_keys: Vec<String> = mesh.data.data.keys().cloned().collect();
+            let data_keys: Vec<String> = mesh.data.data.keys().map(ToString::to_string).collect();
             for (di, key) in data_keys.iter().enumerate() {
                 let entry = mesh.data.data.get_mut(key).unwrap();
                 let di_collapsed = toggles.datas.entry(di).or_insert(true);
@@ -595,7 +593,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         .data
                         .snapshot_mesh_meta(self3.get_current_mesh_id().unwrap().to_string()),
                 ));
-                mesh.data.data.insert(
+                mesh.data.data.insert_with_name(
                     format!("new_data_{}", mesh.data.data.len()),
                     Default::default(),
                 );
@@ -617,14 +615,14 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
 
         if !toggles.textures {
             let mut tex_to_remove = None;
-            let tex_keys: Vec<String> = mesh.data.textures.keys().cloned().collect();
+            let tex_keys: Vec<u8> = mesh.data.textures.iter().map(|t| &t.index).cloned().collect();
             for key in tex_keys.iter() {
-                let val = mesh.data.textures.get_mut(key).unwrap();
+                let val = mesh.data.textures.get_mut(*key as usize).map(|t| &mut t.identifier).unwrap();
                 ui.allocate_ui_with_layout(
                     [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
                     egui::Layout::left_to_right(egui::Align::Min),
                     |ui| {
-                        ui.label(key);
+                        ui.label(key.to_string());
                         ui.add_sized(
                             [w - 83., BUTTON_ROW_HEIGHT],
                             egui::TextEdit::singleline(val),
@@ -667,7 +665,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             }
 
             if let Some(key) = tex_to_remove {
-                mesh.data.textures.shift_remove(&key);
+                mesh.data.textures.remove(key as usize);
                 self3.rebuild_meshes(gl);
             }
 
@@ -678,11 +676,10 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 )
                 .clicked()
             {
-                let next_key = (0..)
-                    .map(|i| format!("{}", i))
-                    .find(|k| !mesh.data.textures.contains_key(k))
+                let next_key = (0u8..)
+                    .find(|k| !mesh.data.textures.iter().any(|t| t.index == *k))
                     .unwrap();
-                mesh.data.textures.insert(next_key, String::new());
+                mesh.data.textures.push(TextureEntry { index: next_key, identifier: String::new() });
             }
         }
 
@@ -807,7 +804,7 @@ pub fn draw_assembly_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
     if let Some(mesh) = s.get_current_view_mesh_mut() {
         ui.label(s2.data.locale.get("parts-label"));
         let mesh2 = unsafe { rd.detach_mut_ref(mesh) };
-        for name in mesh.data.part_names.iter() {
+        for name in mesh.data.part_names() {
             if ui
                 .horizontal(|ui| {
                     let mut new_name = None;
@@ -819,7 +816,7 @@ pub fn draw_assembly_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                         let _ = s2.rename(editor::Rename::Part {
                             view_id: s2.get_current_mesh_id().unwrap().to_string(),
                             swap: editor::DataSwap {
-                                from: name.clone(),
+                                from: name.to_string(),
                                 to: new_name,
                             },
                         });
@@ -852,7 +849,7 @@ pub fn draw_assembly_right(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
                 id: s2.get_current_mesh_id().unwrap().to_string(),
                 mesh: Box::new(mesh2.data.clone()),
             }));
-            mesh.data.parts.insert(name, Part::default());
+            mesh.data.parts.insert_with_name(name, Part::default());
             s2.rebuild_meshes(gl);
         }
     }

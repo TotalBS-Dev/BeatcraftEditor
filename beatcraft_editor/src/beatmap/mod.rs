@@ -4,7 +4,6 @@ use crate::editor::{
     App, EditorContext, HistoryEntry, MINECRAFT_F, RoutineAction, SOURCE_CODE_F, Selection,
     ViewStyle, setup_fonts,
 };
-use crate::light_mesh::LightMesh;
 use crate::render::{GpuMesh, GridType, MeshDrawCall, Renderer};
 use crate::widgets::ImageCard;
 use crate::{
@@ -12,6 +11,7 @@ use crate::{
     RefDuper, UnsafeMutRef, editor, get_data_folder,
 };
 use beatcraft_audiolib::{Audio, AudioError, AudioSystem, NativeOpenAL};
+use beatcraft_renderlib::light_mesh::LightMesh;
 use beatcraft_renderlib::mesh::LightMeshData;
 use beatcraft_renderlib::shader_data::{GameObjectInstanceData, InstanceData};
 use beatmap_core::proc::hex;
