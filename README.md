@@ -58,3 +58,12 @@ Extract it and copy these into the project's `lib` folder (create the folder if 
     - `<unzipped-archive>/bin/Win64/soft_oal.dll`
     - the entire `<unzipped-archive>/include` folder (so you have `lib/include/AL/al.h`)
 
+
+# Licenses
+
+The BeatcraftEditor project is licensed under the [LGPL-3.0 or later](LICENSE)
+
+Release binaries include OpenAL source/binaries,
+the licenses for it can be found [here](third-party-notices/licenses/OpenAL)
+and are also included in the release binary and source archive.
+
