@@ -175,6 +175,7 @@ void main() {
     vec3 in_position = in_position_u.xyz;
     v_local_pos = in_position;
     vec3 in_normal = in_normal_v.xyz;
+    v_normal = in_normal;
     vec2 in_uv = vec2(in_position_u.w, in_normal_v.w);
     int colorLayer = in_colorLayer_materialLayer_flags.x;
     v_material = in_colorLayer_materialLayer_flags.y;
