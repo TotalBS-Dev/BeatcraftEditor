@@ -5,7 +5,15 @@ members = [
     "xtask",
 ]
 resolver = "3"
+exclude = ["deps"]
 
+[patch."https://github.com/TotalBS-Dev/BsDataUtils"]
+bs-mapping-data = { path = "deps/BsDataUtils/bs_mapping_data" }
+beatmap-core = { path = "deps/BsDataUtils/beatmap_core" }
+
+[patch."https://github.com/TotalBS-Dev/BeatcraftCore"]
+beatcraft-audiolib = { path = "deps/BeatcraftCore/beatcraft_audiolib" }
+beatcraft-renderlib = { path = "deps/BeatcraftCore/beatcraft_renderlib" }
 
 [profile.release]
 opt-level = 3
