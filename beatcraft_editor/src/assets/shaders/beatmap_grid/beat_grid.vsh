@@ -1,4 +1,4 @@
-#version 450 core
+#version 410 core
 
 uniform int u_beat_i;
 uniform float u_beat_f;

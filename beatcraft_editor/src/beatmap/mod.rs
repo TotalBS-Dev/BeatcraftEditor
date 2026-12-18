@@ -600,8 +600,8 @@ impl BeatmapMeshSet {
                     tracing::debug!(target: DB_MAIN, "Loading default mesh for {}", $name);
                     let lm: LightMeshData = serde_json::from_slice($data)?;
                     let lm: LightMesh = lm.into();
-                    let mut mesh = GpuMesh::empty(gl);
-                    mesh.set_from_full_light_mesh(gl, &lm, &renderer.texture_paths, &renderer.atlas_map);
+                    let mut mesh = GpuMesh::empty(gl, &*renderer);
+                    mesh.set_from_full_light_mesh(gl, &*renderer, &lm, &renderer.texture_paths, &renderer.atlas_map);
                     mesh
                 }
             };
@@ -613,7 +613,7 @@ impl BeatmapMeshSet {
         let chain_body_mesh = setup_mesh!(DEFAULT_CHAIN_LINK, "Chain Note Link");
         let arc_mesh = {
             tracing::debug!(target: DB_MAIN, "Generating default mesh for Arc");
-            GpuMesh::arc_ribbon(gl, 96)
+            GpuMesh::arc_ribbon(gl, &*renderer, 96)
         };
         let arrow_mesh = setup_mesh!(DEFAULT_ARROW, "Arrow");
         let dot_mesh = setup_mesh!(DEFAULT_DOT, "Dot");

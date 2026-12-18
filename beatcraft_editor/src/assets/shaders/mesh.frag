@@ -1,4 +1,4 @@
-#version 450 core
+#version 410 core
 
 flat in int v_material;
 flat in int v_style;

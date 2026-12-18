@@ -1,4 +1,4 @@
-#version 450 core
+#version 410 core
 
 uniform mat4 u_view;
 uniform mat4 u_proj;

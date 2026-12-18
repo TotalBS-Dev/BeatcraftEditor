@@ -1,4 +1,8 @@
+#if OS_MAC
+#version 410 core
+#else
 #version 450 core
+#endif
 
 // Vertex Layout
 layout(location =  0) in vec4  in_position_u;
@@ -54,10 +58,15 @@ struct BillboardDesc {
     vec4 forward_lock;
 };
 
+#if OS_MAC
+layout(std140) uniform BillboardBuffer {
+    BillboardDesc billboards[15];
+};
+#else
 layout(std430, binding = 0) readonly buffer BillboardBuffer {
     BillboardDesc billboards[15];
 };
-
+#endif
 
 uniform int passType;
 uniform mat4 u_projection;

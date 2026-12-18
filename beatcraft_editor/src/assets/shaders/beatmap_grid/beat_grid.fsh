@@ -1,4 +1,4 @@
-#version 450 core
+#version 410 core
 
 uniform float u_beat_spacing;
 uniform float u_step_spacing;

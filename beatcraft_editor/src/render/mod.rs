@@ -1,3 +1,6 @@
+pub mod preprocessor;
+
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::f32;
 use std::path::{Path, PathBuf};
@@ -13,8 +16,10 @@ use eframe::glow::{self, HasContext, NativeProgram, SHADER_STORAGE_BUFFER};
 use glam::{FloatExt, Mat3, Mat4, Quat, Vec2, Vec3, Vec4, Vec4Swizzles};
 use beatcraft_renderlib::light_mesh::{LightMesh, Part, PlacementDataRemap, TextureEntry, Triangle, Vertex};
 use beatcraft_renderlib::named_set::{Named, NamedSet};
+use bytemuck::Zeroable;
+use crate::render::preprocessor::preprocess_shader;
 
-static MISSING_TEXTURE_BYTES: &[u8] = include_bytes!("./assets/textures/missing.png");
+static MISSING_TEXTURE_BYTES: &[u8] = include_bytes!("../assets/textures/missing.png");
 
 pub static LIGHT_COLORS: [Vec4; 8] = [
     hex!(#8cb3ff),
@@ -104,6 +109,7 @@ impl GpuMesh {
     pub fn rebuild(
         &mut self,
         gl: &glow::Context,
+        renderer: &Renderer,
         position_us: &[Vec4],
         normal_vs: &[Vec4],
         material_data: &[MatData],
@@ -142,17 +148,33 @@ impl GpuMesh {
             if !billboard_data.is_empty() {
                 let ssbo = *self.billboard_ssbo.get_or_insert_with(|| {
                     let ssbo = gl.create_buffer().unwrap();
-                    gl.bind_buffer(glow::SHADER_STORAGE_BUFFER, Some(ssbo));
-                    gl.bind_buffer_base(glow::SHADER_STORAGE_BUFFER, 0, Some(ssbo));
+                    if cfg!(target_os = "macos") {
+                        gl.bind_buffer(glow::UNIFORM_BUFFER, Some(ssbo));
+                        gl.bind_buffer_base(glow::UNIFORM_BUFFER, 0, Some(ssbo));
+                    } else {
+                        gl.bind_buffer(glow::SHADER_STORAGE_BUFFER, Some(ssbo));
+                        gl.bind_buffer_base(glow::SHADER_STORAGE_BUFFER, 0, Some(ssbo));
+                    }
                     tracing::debug!(target: DB_RENDER, "Created new SSBO '{}'", ssbo.0);
                     ssbo
                 });
-                gl.bind_buffer(glow::SHADER_STORAGE_BUFFER, Some(ssbo));
-                gl.buffer_data_u8_slice(
-                    glow::SHADER_STORAGE_BUFFER,
-                    bytemuck::cast_slice(billboard_data),
-                    glow::STATIC_DRAW,
-                );
+                if cfg!(target_os = "macos") {
+                    let mut data = [BillboardDescriptor::zeroed(); 15];
+                    data[..billboard_data.len()].copy_from_slice(billboard_data);
+                    gl.bind_buffer(glow::UNIFORM_BUFFER, Some(ssbo));
+                    gl.buffer_sub_data_u8_slice(
+                        glow::UNIFORM_BUFFER,
+                        0,
+                        bytemuck::cast_slice(&data),
+                    );
+                } else {
+                    gl.bind_buffer(glow::SHADER_STORAGE_BUFFER, Some(ssbo));
+                    gl.buffer_data_u8_slice(
+                        glow::SHADER_STORAGE_BUFFER,
+                        bytemuck::cast_slice(billboard_data),
+                        glow::STATIC_DRAW,
+                    );
+                }
             }
 
             gl.bind_buffer(glow::ARRAY_BUFFER, None);
@@ -160,12 +182,13 @@ impl GpuMesh {
     }
 
     /// Creates a new GpuMesh with no data
-    pub fn empty(gl: &glow::Context) -> Self {
-        Self::new(gl, &[], &[], &[], &[], &[])
+    pub fn empty(gl: &glow::Context, renderer: &Renderer) -> Self {
+        Self::new(gl, renderer, &[], &[], &[], &[], &[])
     }
 
     pub fn new(
         gl: &glow::Context,
+        renderer: &Renderer,
         position_us: &[Vec4],
         normal_vs: &[Vec4],
         material_data: &[beatcraft_renderlib::shader_data::MaterialData],
@@ -215,14 +238,33 @@ impl GpuMesh {
                 None
             } else {
                 let ssbo = gl.create_buffer().unwrap();
-                gl.bind_buffer(glow::SHADER_STORAGE_BUFFER, Some(ssbo));
-                gl.buffer_data_u8_slice(
-                    SHADER_STORAGE_BUFFER,
-                    bytemuck::cast_slice(billboard_data),
-                    glow::STATIC_DRAW,
-                );
-                gl.bind_buffer_base(SHADER_STORAGE_BUFFER, 0, Some(ssbo));
-                gl.bind_buffer(SHADER_STORAGE_BUFFER, None);
+                if cfg!(target_os = "macos") {
+                    let mut data = [BillboardDescriptor::zeroed(); 15];
+                    data[..billboard_data.len()].copy_from_slice(billboard_data);
+                    gl.bind_buffer(glow::UNIFORM_BUFFER, Some(ssbo));
+                    gl.buffer_data_size(glow::UNIFORM_BUFFER, 15 * 48, glow::DYNAMIC_DRAW);
+                    
+                    if let Some(idx) = gl.get_uniform_block_index(renderer.mesh, "BillboardBuffer") {
+                        gl.uniform_block_binding(renderer.mesh, idx, 0);
+                    }
+                    
+                    gl.buffer_sub_data_u8_slice(
+                        glow::UNIFORM_BUFFER,
+                        0,
+                        bytemuck::cast_slice(&data),
+                    );
+                    gl.bind_buffer_base(glow::UNIFORM_BUFFER, 0, Some(ssbo));
+                    gl.bind_buffer(glow::UNIFORM_BUFFER, None);
+                } else {
+                    gl.bind_buffer(glow::SHADER_STORAGE_BUFFER, Some(ssbo));
+                    gl.buffer_data_u8_slice(
+                        SHADER_STORAGE_BUFFER,
+                        bytemuck::cast_slice(billboard_data),
+                        glow::STATIC_DRAW,
+                    );
+                    gl.bind_buffer_base(SHADER_STORAGE_BUFFER, 0, Some(ssbo));
+                    gl.bind_buffer(SHADER_STORAGE_BUFFER, None);
+                }
                 tracing::debug!(target: DB_RENDER, "Created new billboard SSBO '{}'", ssbo.0);
                 Some(ssbo)
             };
@@ -256,6 +298,7 @@ impl GpuMesh {
             };
             mesh.rebuild(
                 gl,
+                renderer,
                 position_us,
                 normal_vs,
                 material_data,
@@ -266,7 +309,7 @@ impl GpuMesh {
         }
     }
 
-    pub fn arc_ribbon(gl: &glow::Context, segments: usize) -> Self {
+    pub fn arc_ribbon(gl: &glow::Context, renderer: &Renderer, segments: usize) -> Self {
         let mut position_us = Vec::with_capacity(segments * 6);
         let mut normal_vs = Vec::with_capacity(segments * 6);
         let mut material_data = Vec::with_capacity(segments * 6);
@@ -285,7 +328,7 @@ impl GpuMesh {
             }
         }
 
-        Self::new(gl, &position_us, &normal_vs, &material_data, &[], &[])
+        Self::new(gl, renderer, &position_us, &normal_vs, &material_data, &[], &[])
     }
 
     pub fn draw_tris(
@@ -303,7 +346,11 @@ impl GpuMesh {
             gl.bind_vertex_array(Some(self.vao));
             Self::upload_instances(gl, self.instance_vbo, instances);
             let n = instances.len() as i32;
-            gl.bind_buffer_base(glow::SHADER_STORAGE_BUFFER, 0, self.billboard_ssbo);
+            if cfg!(target_os = "macos") {
+                gl.bind_buffer_base(glow::UNIFORM_BUFFER, 0, self.billboard_ssbo);
+            } else {
+                gl.bind_buffer_base(glow::SHADER_STORAGE_BUFFER, 0, self.billboard_ssbo);
+            }
             gl.draw_arrays_instanced(glow::TRIANGLES, 0, self.vertex_count as i32, n);
             if wireframe {
                 renderer.set_int(
@@ -353,6 +400,7 @@ impl GpuMesh {
 
     pub fn set_from_hashmap(
         gl: &glow::Context,
+        renderer: &Renderer,
         mesh: &LightMesh,
         mut gpu_meshes: HashMap<String, Self>,
         mesh_textures: &Vec<TextureEntry>,
@@ -363,9 +411,10 @@ impl GpuMesh {
         for Named { name, data: part } in mesh.parts.iter() {
             let mut gpu_mesh = gpu_meshes
                 .remove(name)
-                .unwrap_or_else(|| GpuMesh::new(gl, &[], &[], &[], &[], &[]));
+                .unwrap_or_else(|| GpuMesh::new(gl, renderer, &[], &[], &[], &[], &[]));
             gpu_mesh.set_from_light_mesh_part(
                 gl,
+                renderer,
                 part,
                 &mesh.data,
                 mesh_textures,
@@ -382,12 +431,14 @@ impl GpuMesh {
 
     pub fn from_light_mesh(
         gl: &glow::Context,
+        renderer: &Renderer,
         mesh: &LightMesh,
         texture_paths: &HashMap<String, PathBuf>,
         atlas_map: &HashMap<PathBuf, Vec4>,
     ) -> HashMap<String, Self> {
         Self::set_from_hashmap(
             gl,
+            renderer,
             mesh,
             HashMap::new(),
             &mesh.textures,
@@ -558,6 +609,7 @@ impl GpuMesh {
     pub fn set_from_full_light_mesh(
         &mut self,
         gl: &glow::Context,
+        renderer: &Renderer,
         light_mesh: &LightMesh,
         texture_paths: &HashMap<String, PathBuf>,
         atlas_map: &HashMap<PathBuf, Vec4>,
@@ -595,10 +647,10 @@ impl GpuMesh {
             );
         }
 
-        self.rebuild(gl, &vertice_us, &normal_vs, &materials, &[], &billboards);
+        self.rebuild(gl, renderer, &vertice_us, &normal_vs, &materials, &[], &billboards);
     }
 
-    pub fn points_from_light_mesh(&mut self, gl: &glow::Context, light_mesh: &LightMesh) {
+    pub fn points_from_light_mesh(&mut self, gl: &glow::Context, renderer: &Renderer, light_mesh: &LightMesh) {
         let mut vertice_us = Vec::new();
         let mut points = Vec::new();
 
@@ -641,12 +693,13 @@ impl GpuMesh {
             points.extend_from_slice(&[pos, sx, sy, sz]);
         }
 
-        self.rebuild(gl, &vertice_us, &normal_vs, &materials, &points, &[]);
+        self.rebuild(gl, renderer, &vertice_us, &normal_vs, &materials, &points, &[]);
     }
 
     pub fn set_from_light_mesh_part(
         &mut self,
         gl: &glow::Context,
+        renderer: &Renderer,
         part: &Part,
         data: &NamedSet<MaterialData>,
         mesh_textures: &Vec<TextureEntry>,
@@ -674,16 +727,16 @@ impl GpuMesh {
         );
         Self::add_point_data(&mut points, part, &Mat4::IDENTITY);
 
-        self.rebuild(gl, &vertice_us, &normal_vs, &materials, &points, &[]);
+        self.rebuild(gl, renderer, &vertice_us, &normal_vs, &materials, &points, &[]);
     }
 }
 
 pub trait SpectrogramDataExt {
-    fn generate(&self, gl: &glow::Context, vm: &mut GpuMesh);
+    fn generate(&self, gl: &glow::Context, renderer: &Renderer, vm: &mut GpuMesh);
 }
 
 impl SpectrogramDataExt for beatcraft_renderlib::mesh::SpectrogramData {
-    fn generate(&self, gl: &glow::Context, vm: &mut GpuMesh) {
+    fn generate(&self, gl: &glow::Context, renderer: &Renderer, vm: &mut GpuMesh) {
         // NOTE: update to a match block when more styles get added.
 
         let span = tracing::debug_span!(target: DB_RENDER, "generate-spectrogram");
@@ -813,7 +866,7 @@ impl SpectrogramDataExt for beatcraft_renderlib::mesh::SpectrogramData {
             })
             .collect::<(Vec<Vec4>, Vec<Vec4>)>();
 
-        vm.rebuild(gl, &geo, &norms, &mats, &[], &[]);
+        vm.rebuild(gl, renderer, &geo, &norms, &mats, &[], &[]);
     }
 }
 
@@ -847,10 +900,21 @@ pub enum GridType {
 }
 
 impl Renderer {
+    fn shader_cfg(var: &str) -> bool {
+        match var {
+            "OS_MAC" => cfg!(target_os = "macos"),
+            "OS_WINDOWS" => cfg!(target_os = "windows"),
+            _ => false,
+        }
+    }
+
     fn compile_shader(gl: &glow::Context, kind: u32, src: &str) -> Result<glow::Shader, String> {
+
+        let src = preprocess_shader(src, Self::shader_cfg);
+
         unsafe {
             let shader = gl.create_shader(kind).map_err(|e| e.to_string())?;
-            gl.shader_source(shader, src);
+            gl.shader_source(shader, &src);
             gl.compile_shader(shader);
             if !gl.get_shader_compile_status(shader) {
                 return Err(gl.get_shader_info_log(shader));
@@ -919,40 +983,42 @@ impl Renderer {
             tracing::debug!(target: DB_RENDER, "Compiling mesh shader");
             let mesh = Self::build_program(
                 gl,
-                include_str!("./assets/shaders/mesh.vert"),
-                include_str!("./assets/shaders/mesh.frag"),
+                include_str!("../assets/shaders/mesh.vert"),
+                include_str!("../assets/shaders/mesh.frag"),
             )?;
+            
+            
             tracing::debug!(target: DB_RENDER, "Compiling mirror shader");
             let mirror = Self::build_program(
                 gl,
-                include_str!("./assets/shaders/mirror.vert"),
-                include_str!("./assets/shaders/mirror.frag"),
+                include_str!("../assets/shaders/mirror.vert"),
+                include_str!("../assets/shaders/mirror.frag"),
             )?;
             tracing::debug!(target: DB_RENDER, "Compiling point shader");
             let point = Self::build_program(
                 gl,
-                include_str!("./assets/shaders/point.vert"),
-                include_str!("./assets/shaders/point.frag"),
+                include_str!("../assets/shaders/point.vert"),
+                include_str!("../assets/shaders/point.frag"),
             )?;
             tracing::debug!(target: DB_RENDER, "Compiling grid shader");
             let grid = Self::build_program(
                 gl,
-                include_str!("./assets/shaders/grid.vert"),
-                include_str!("./assets/shaders/grid.frag"),
+                include_str!("../assets/shaders/grid.vert"),
+                include_str!("../assets/shaders/grid.frag"),
             )?;
 
             tracing::debug!(target: DB_RENDER, "Compiling handles shader");
             let handles = Self::build_program(
                 gl,
-                include_str!("./assets/shaders/handles.vert"),
-                include_str!("./assets/shaders/handles.frag"),
+                include_str!("../assets/shaders/handles.vert"),
+                include_str!("../assets/shaders/handles.frag"),
             )?;
 
             tracing::debug!(target: DB_RENDER, "Compiling handle points shader");
             let handle_points = Self::build_program(
                 gl,
-                include_str!("./assets/shaders/handle_points.vert"),
-                include_str!("./assets/shaders/handle_points.frag"),
+                include_str!("../assets/shaders/handle_points.vert"),
+                include_str!("../assets/shaders/handle_points.frag"),
             )?;
 
             let grid_vao = gl.create_vertex_array()?;
@@ -962,14 +1028,14 @@ impl Renderer {
             tracing::debug!(target: DB_RENDER, "Uploading blue noise texture to GPU");
             let blue_noise = {
                 let bn =
-                    image::load_from_memory(include_bytes!("assets/textures/noise/blue_noise.png"))
+                    image::load_from_memory(include_bytes!("../assets/textures/noise/blue_noise.png"))
                         .unwrap()
                         .to_rgba8();
 
                 let (w, h) = bn.dimensions();
                 let pixels = bn.into_raw();
 
-                let tex = gl.create_texture().unwrap();
+                let tex = gl.create_texture()?;
                 gl.bind_texture(glow::TEXTURE_2D, Some(tex));
 
                 gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::REPEAT as i32);
@@ -1006,7 +1072,7 @@ impl Renderer {
                     .unwrap()
                     .to_rgba8();
                 let (w, h) = img.dimensions();
-                let tex = gl.create_texture().unwrap();
+                let tex = gl.create_texture()?;
                 gl.bind_texture(glow::TEXTURE_2D, Some(tex));
                 gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::REPEAT as i32);
                 gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::REPEAT as i32);
@@ -1690,48 +1756,48 @@ impl BloomfogRenderer {
         let span = tracing::debug_span!("vfx");
         let _guard = span.enter();
 
-        let vsh = include_str!("assets/shaders/core/beatcraft_fx.vsh");
+        let vsh = include_str!("../assets/shaders/core/beatcraft_fx.vsh");
 
         tracing::debug!(target: DB_RENDER, "Compiling blur downsample shader");
         let blur_down = Renderer::build_program(
             gl,
             vsh,
-            include_str!("assets/shaders/core/bloomfog_downsample.fsh"),
+            include_str!("../assets/shaders/core/bloomfog_downsample.fsh"),
         )?;
 
         tracing::debug!(target: DB_RENDER, "Compiling blur upsample shader");
         let blur_up = Renderer::build_program(
             gl,
             vsh,
-            include_str!("assets/shaders/core/bloomfog_upsample.fsh"),
+            include_str!("../assets/shaders/core/bloomfog_upsample.fsh"),
         )?;
 
         tracing::debug!(target: DB_RENDER, "Compiling gaussian vertical shader");
         let gaussian_v =
-            Renderer::build_program(gl, vsh, include_str!("assets/shaders/core/gaussian_v.fsh"))?;
+            Renderer::build_program(gl, vsh, include_str!("../assets/shaders/core/gaussian_v.fsh"))?;
 
         tracing::debug!(target: DB_RENDER, "Compiling gaussian horizontal shader");
         let gaussian_h =
-            Renderer::build_program(gl, vsh, include_str!("assets/shaders/core/gaussian_h.fsh"))?;
+            Renderer::build_program(gl, vsh, include_str!("../assets/shaders/core/gaussian_h.fsh"))?;
 
         tracing::debug!(target: DB_RENDER, "Compiling blue noise shader");
         let blue_noise =
-            Renderer::build_program(gl, vsh, include_str!("assets/shaders/core/blue_noise.fsh"))?;
+            Renderer::build_program(gl, vsh, include_str!("../assets/shaders/core/blue_noise.fsh"))?;
 
         tracing::debug!(target: DB_RENDER, "Compiling blit shader");
         let blit = Renderer::build_program(
             gl,
             vsh,
-            include_str!("assets/shaders/core/beatcraft_blit.fsh"),
+            include_str!("../assets/shaders/core/beatcraft_blit.fsh"),
         )?;
 
         tracing::debug!(target: DB_RENDER, "Compiling composite shader");
         let comp =
-            Renderer::build_program(gl, vsh, include_str!("assets/shaders/core/composite.fsh"))?;
+            Renderer::build_program(gl, vsh, include_str!("../assets/shaders/core/composite.fsh"))?;
 
         tracing::debug!(target: DB_RENDER, "Compiling highlight shader");
         let highlight =
-            Renderer::build_program(gl, vsh, include_str!("assets/shaders/core/highlight.fsh"))?;
+            Renderer::build_program(gl, vsh, include_str!("../assets/shaders/core/highlight.fsh"))?;
 
         unsafe {
             let vao = gl.create_vertex_array()?;

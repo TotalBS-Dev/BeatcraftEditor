@@ -336,18 +336,20 @@ impl ViewMesh {
     }
 
     pub fn rebuild(&mut self, gl: &Context, renderer: &Renderer) {
-        self.rebuild_with_maps(gl, &renderer.texture_paths, &renderer.atlas_map);
+        self.rebuild_with_maps(gl, renderer, &renderer.texture_paths, &renderer.atlas_map);
     }
 
     pub fn rebuild_with_maps(
         &mut self,
         gl: &Context,
+        renderer: &Renderer,
         texture_paths: &HashMap<String, PathBuf>,
         atlas_map: &HashMap<PathBuf, Vec4>,
     ) {
         let v = mem::take(&mut self.gpu_bufs.0);
         self.gpu_bufs.0 = GpuMesh::set_from_hashmap(
             gl,
+            renderer,
             &self.data,
             v,
             &self.data.textures,
@@ -357,13 +359,13 @@ impl ViewMesh {
         let full = self
             .gpu_bufs
             .1
-            .get_or_insert_with(|| GpuMesh::new(gl, &[], &[], &[], &[], &[]));
-        full.set_from_full_light_mesh(gl, &self.data, texture_paths, atlas_map);
+            .get_or_insert_with(|| GpuMesh::new(gl, renderer, &[], &[], &[], &[], &[]));
+        full.set_from_full_light_mesh(gl, renderer, &self.data, texture_paths, atlas_map);
         let handles = self
             .gpu_bufs
             .2
-            .get_or_insert_with(|| GpuMesh::new(gl, &[], &[], &[], &[], &[]));
-        handles.points_from_light_mesh(gl, &self.data);
+            .get_or_insert_with(|| GpuMesh::new(gl, renderer, &[], &[], &[], &[], &[]));
+        handles.points_from_light_mesh(gl, renderer, &self.data);
     }
 
     pub fn render_view_placements(&self, calls: &mut Vec<InstanceData>) -> Option<&GpuMesh> {
@@ -982,7 +984,7 @@ impl History {
                     .unwrap()
                     .as_mut()
                     .unwrap()
-                    .rebuild_with_maps(gl, &texture_paths, &atlas_map);
+                    .rebuild_with_maps(gl, &editor.render.renderer, &texture_paths, &atlas_map);
                 HistoryEntry::Mesh(LightMeshSnapshot { id, mesh })
             }
             #[cfg(feature = "mesh-editor")]
@@ -999,7 +1001,7 @@ impl History {
                     .unwrap()
                     .as_mut()
                     .unwrap()
-                    .rebuild_with_maps(gl, &texture_paths, &atlas_map);
+                    .rebuild_with_maps(gl, &editor.render.renderer, &texture_paths, &atlas_map);
                 editor.upload_selection_points(gl);
                 HistoryEntry::MeshPart(LightMeshPartSnapshot {
                     id,
@@ -1031,7 +1033,7 @@ impl History {
                     .unwrap()
                     .as_mut()
                     .unwrap()
-                    .rebuild_with_maps(gl, &texture_paths, &atlas_map);
+                    .rebuild_with_maps(gl, &editor.render.renderer, &texture_paths, &atlas_map);
                 editor.upload_selection_points(gl);
                 HistoryEntry::MeshMeta(LightMeshMetaSnapshot {
                     id,
@@ -1064,7 +1066,7 @@ impl History {
                     .unwrap()
                     .as_mut()
                     .unwrap()
-                    .rebuild_with_maps(gl, &texture_paths, &atlas_map);
+                    .rebuild_with_maps(gl, &editor.render.renderer, &texture_paths, &atlas_map);
                 editor.upload_selection_points(gl);
                 HistoryEntry::MeshPlacement(LightMeshPlacementSnapshot {
                     view_id,
@@ -1085,7 +1087,7 @@ impl History {
                     .unwrap()
                     .as_mut()
                     .unwrap()
-                    .rebuild_with_maps(gl, &texture_paths, &atlas_map);
+                    .rebuild_with_maps(gl, &editor.render.renderer, &texture_paths, &atlas_map);
                 editor.upload_selection_points(gl);
                 HistoryEntry::ViewPlacement(ViewPlacementsSnapshot { id, placements })
             }
@@ -1514,7 +1516,7 @@ impl App {
         let atlas_map = self.render.renderer.atlas_map.clone();
         for (_id, view_mesh) in self.view.meshes.iter_mut() {
             if let Some(vm) = view_mesh.as_mut() {
-                vm.rebuild_with_maps(gl, &texture_paths, &atlas_map);
+                vm.rebuild_with_maps(gl, &self.render.renderer, &texture_paths, &atlas_map);
             }
         }
         let rd = RefDuper;
@@ -1528,8 +1530,8 @@ impl App {
             let vm = self
                 .render
                 .spectrogram
-                .get_or_insert_with(|| GpuMesh::new(gl, &[], &[], &[], &[], &[]));
-            data.generate(gl, vm);
+                .get_or_insert_with(|| GpuMesh::new(gl, &self.render.renderer, &[], &[], &[], &[], &[]));
+            data.generate(gl, &self.render.renderer, vm);
         }
         let geo = std::mem::take(&mut self.view.mirror_geometry);
         self.load_mirror_geo(gl, geo);
@@ -2659,7 +2661,7 @@ impl App {
                         };
                         return;
                     }
-                    self.render.sel_points = Some(GpuMesh::new(gl, &[], &[], &[], &selected, &[]));
+                    self.render.sel_points = Some(GpuMesh::new(gl, &self.render.renderer, &[], &[], &[], &selected, &[]));
                 }
             }
             Selection::Instances(insts) => {
@@ -2684,7 +2686,7 @@ impl App {
                         }
                         return;
                     }
-                    self.render.inst_points = Some(GpuMesh::new(gl, &[], &[], &[], &selected, &[]));
+                    self.render.inst_points = Some(GpuMesh::new(gl, &self.render.renderer, &[], &[], &[], &selected, &[]));
                 }
             }
             #[cfg(feature = "mapper")]
@@ -2748,9 +2750,9 @@ impl App {
         let mesh = self
             .render
             .mirror
-            .get_or_insert_with(|| GpuMesh::new(gl, &[], &[], &[], &[], &[]));
+            .get_or_insert_with(|| GpuMesh::new(gl, &self.render.renderer, &[], &[], &[], &[], &[]));
 
-        mesh.rebuild(gl, &geo, &normv, &mats, &[], &[]);
+        mesh.rebuild(gl, &self.render.renderer, &geo, &normv, &mats, &[], &[]);
     }
 
     pub fn load_mirror(&mut self, path: &Path, gl: &Context) -> anyhow::Result<()> {
