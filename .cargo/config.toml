@@ -1,5 +1,5 @@
 # Add a .cargo/local.config.toml file to specify any local config options.
-# If you need to manually link OpenAL, you can put them in the local file:
+# If you need to manually link OpenAL, you can put the needed paths in the local file:
 ## [env]
 ## OPENAL_INCLUDE_DIR = "path/to/al/include"
 ## OPENAL_LIB_DIR = "path/to/al/lib"
