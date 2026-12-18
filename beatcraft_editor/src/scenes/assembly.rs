@@ -617,7 +617,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             let mut tex_to_remove = None;
             let tex_keys: Vec<u8> = mesh.data.textures.iter().map(|t| &t.index).cloned().collect();
             for key in tex_keys.iter() {
-                let val = mesh.data.textures.get_mut(*key as usize).map(|t| &mut t.identifier).unwrap();
+                let val = mesh.data.textures.iter_mut().find_map(|t| (t.index == *key).then_some(&mut t.identifier)).unwrap();
                 ui.allocate_ui_with_layout(
                     [ui.available_width(), BUTTON_ROW_HEIGHT].into(),
                     egui::Layout::left_to_right(egui::Align::Min),
@@ -665,7 +665,7 @@ pub fn draw_assembly_left(s: &mut App, ui: &mut Ui, gl: &glow::Context) {
             }
 
             if let Some(key) = tex_to_remove {
-                mesh.data.textures.remove(key as usize);
+                mesh.data.textures.retain(|t| t.index != key);
                 self3.rebuild_meshes(gl);
             }
 
