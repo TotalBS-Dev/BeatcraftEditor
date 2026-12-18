@@ -1,2 +1,6 @@
+# Add a .cargo/local.config.toml file to specify any local config options.
+include = [{ path = "local.config.toml", optional = true }]
+
 [alias]
 x = "run -p xtask --"
+

@@ -3,3 +3,4 @@ Cargo.lock
 local/
 .idea
 .DS_Store
+.cargo/local.config.toml
