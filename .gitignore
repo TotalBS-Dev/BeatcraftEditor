@@ -2,3 +2,4 @@ target/
 Cargo.lock
 local/
 .idea
+.DS_Store
