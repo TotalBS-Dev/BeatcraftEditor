@@ -1,0 +1,6 @@
+[submodule "deps/BeatcraftCore"]
+	path = deps/BeatcraftCore
+	url = https://github.com/TotalBS-Dev/BeatcraftCore
+[submodule "deps/BsDataUtils"]
+	path = deps/BsDataUtils
+	url = https://github.com/TotalBS-Dev/BsDataUtils
