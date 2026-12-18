@@ -1,0 +1,82 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x86-64, runner: windows-latest,    target: x86_64-pc-windows-msvc }
+          - { name: linux-x86-64,   runner: ubuntu-latest,     target: x86_64-unknown-linux-gnu }
+          - { name: linux-arm,      runner: ubuntu-24.04-arm,  target: aarch64-unknown-linux-gnu }
+          - { name: macos-arm,      runner: macos-15,          target: aarch64-apple-darwin }
+          - { name: macos-x86-64,   runner: macos-15-intel,    target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      # Each runner builds natively, so each one installs its own OpenAL.
+      - name: OpenAL (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libopenal-dev libclang-dev
+
+      - name: OpenAL (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install openal-soft
+          echo "OPENAL_INCLUDE_DIR=$(brew --prefix openal-soft)/include" >> "$GITHUB_ENV"
+          echo "OPENAL_LIB_DIR=$(brew --prefix openal-soft)/lib" >> "$GITHUB_ENV"
+
+      - name: OpenAL (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          vcpkg install openal-soft:x64-windows
+          $root = "C:\vcpkg\installed\x64-windows"
+          New-Item -ItemType Directory -Force openal-win | Out-Null
+          # build.rs looks for the import lib and the DLL in the same folder
+          Copy-Item "$root\lib\OpenAL32.lib" openal-win\
+          Copy-Item "$root\bin\OpenAL32.dll" openal-win\
+          Get-ChildItem openal-win   # shows what was found, if a name differs
+          "OPENAL_LIB_DIR=$PWD\openal-win" >> $env:GITHUB_ENV
+          "OPENAL_INCLUDE_DIR=$root\include" >> $env:GITHUB_ENV
+          "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
+
+      - name: Package
+        run: cargo run --release -p xtask -- pack --target ${{ matrix.target }} --include third-party-notices --include LICENSE --include LICENSE.GPL-3.0
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: beatcraft-editor-${{ matrix.name }}
+          path: target/dist/*.zip
+          if-no-files-found: error
+
+  # Only for version tags, and only creates a DRAFT you review before publishing.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          files: dist/*.zip

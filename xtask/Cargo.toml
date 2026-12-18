@@ -8,3 +8,4 @@ publish = false
 clap = { version = "4", features = ["derive"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 serde_json = "1"
+anyhow = "1"
