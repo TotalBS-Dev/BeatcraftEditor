@@ -73,7 +73,7 @@ bs-mapping-data = { git = "https://github.com/TotalBS-Dev/BsDataUtils" }
 beatmap-core = { git = "https://github.com/TotalBS-Dev/BsDataUtils", features = ["beatcraft_worldspace"] }
 
 #beatcraft-audiolib = { path = "../beatcraft_audiolib", features = ["spectrogram", "tracing"] }
-beatcraft-audiolib = { git = "https://github.com/TotalBS-Dev/BeatcraftEditor", features = ["spectrogram", "tracing"] }
+beatcraft-audiolib = { git = "https://github.com/TotalBS-Dev/BeatcraftCore", features = ["spectrogram", "tracing"] }
 
 #beatcraft-renderlib = { path = "../beatcraft_renderlib", features = ["tracing"] }
-beatcraft-renderlib = { git = "https://github.com/TotalBS-Dev/BeatcraftEditor", features = ["tracing"] }
+beatcraft-renderlib = { git = "https://github.com/TotalBS-Dev/BeatcraftCore", features = ["tracing"] }
