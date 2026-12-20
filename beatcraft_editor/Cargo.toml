@@ -25,7 +25,8 @@ eframe = {
         "accesskit",
         "default_fonts",
         "wayland",
-        "x11"
+        "x11",
+        "system_fonts",
     ]
 }
 egui = { version = "0.37.0", features = ["serde"] }

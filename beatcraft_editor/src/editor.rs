@@ -816,7 +816,7 @@ pub struct DataSwap<T: std::fmt::Debug + PartialEq + Eq + Clone> {
 }
 
 impl<T: std::fmt::Debug + PartialEq + Eq + Clone> DataSwap<T> {
-    pub fn as_render_rename<'v, V>(&'v self, modifier: impl Fn(&'v T) -> V) -> beatcraft_renderlib::light_mesh::Rename<V> {
+    pub fn as_render_rename<'v, V: 'v>(&'v self, modifier: impl Fn(&'v T) -> V) -> beatcraft_renderlib::light_mesh::Rename<V> {
         beatcraft_renderlib::light_mesh::Rename {
             from: modifier(&self.from),
             to: modifier(&self.to),

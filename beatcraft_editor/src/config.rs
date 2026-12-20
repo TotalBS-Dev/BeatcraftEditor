@@ -97,7 +97,7 @@ impl Default for RawAppData {
     }
 }
 
-#[derive(Default, Debug)]
+#[derive(Debug)]
 pub struct AppData {
     pub recents: RecentProjects,
     pub audio_volume: f32,
@@ -105,6 +105,21 @@ pub struct AppData {
     pub audio_downloader_backend_data: AudioDownloaderBackendData,
     pub audio_downloader_backend: AudioDownloaderBackend,
     pub locale: LocaleCache,
+}
+
+impl Default for AppData {
+    fn default() -> Self {
+        let mut keymaps = KeymapSystem::new();
+        keymaps.init();
+        Self {
+            recents: Default::default(),
+            audio_volume: 0.0,
+            keymaps,
+            audio_downloader_backend_data: Default::default(),
+            audio_downloader_backend: Default::default(),
+            locale: Default::default(),
+        }
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
