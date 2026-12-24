@@ -5,7 +5,7 @@ use std::fs;
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
-
+use beatsaver_api::BeatSaverAPI;
 use crate::DB_DATA;
 use crate::keymap::KeymapSystem;
 use beatcraft_editor_proc::when;
@@ -15,6 +15,7 @@ use fluent_templates::fluent_bundle::FluentValue;
 use fluent_templates::{LanguageIdentifier, Loader, static_loader};
 use keybinds::KeySeq;
 use serde::{Deserialize, Serialize};
+use crate::beatmap::manager::BeatmapLocations;
 
 static_loader! {
     static LOCALES = {
@@ -78,6 +79,9 @@ pub struct RawAppData {
     audio_download_backend_data: AudioDownloaderBackendData,
     selected_audio_download_backend: AudioDownloaderBackend,
 
+    beatsaver_api: BeatSaverAPI,
+    beatmap_locations: BeatmapLocations,
+
     #[serde(flatten)]
     /// Intended to catch any malformed data to prevent intact data from being lost.
     catch_all: Option<serde_json::Map<String, serde_json::Value>>,
@@ -92,6 +96,8 @@ impl Default for RawAppData {
             locale: "en-US".to_string(),
             audio_download_backend_data: Default::default(),
             selected_audio_download_backend: Default::default(),
+            beatsaver_api: Default::default(),
+            beatmap_locations: Default::default(),
             catch_all: None,
         }
     }
@@ -105,6 +111,8 @@ pub struct AppData {
     pub audio_downloader_backend_data: AudioDownloaderBackendData,
     pub audio_downloader_backend: AudioDownloaderBackend,
     pub locale: LocaleCache,
+    pub beatsaver_api: BeatSaverAPI,
+    pub beatmap_locations: BeatmapLocations,
 }
 
 impl Default for AppData {
@@ -118,6 +126,8 @@ impl Default for AppData {
             audio_downloader_backend_data: Default::default(),
             audio_downloader_backend: Default::default(),
             locale: Default::default(),
+            beatsaver_api: Default::default(),
+            beatmap_locations: Default::default(),
         }
     }
 }
@@ -343,6 +353,8 @@ impl From<RawAppData> for AppData {
             locale: LocaleCache::new(&value.locale),
             audio_downloader_backend_data: value.audio_download_backend_data.clone(),
             audio_downloader_backend: value.selected_audio_download_backend,
+            beatsaver_api: value.beatsaver_api,
+            beatmap_locations: value.beatmap_locations,
         }
     }
 }
@@ -419,6 +431,8 @@ impl From<&AppData> for RawAppData {
             locale: value.locale.locale.to_string(),
             audio_download_backend_data: value.audio_downloader_backend_data.clone(),
             selected_audio_download_backend: value.audio_downloader_backend,
+            beatsaver_api: value.beatsaver_api.clone(),
+            beatmap_locations: value.beatmap_locations.clone(),
             catch_all: None,
         };
         tracing::debug!(target: DB_DATA, value = ?s, "Saving app data");

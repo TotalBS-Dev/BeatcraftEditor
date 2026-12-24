@@ -10,6 +10,7 @@ exclude = ["deps"]
 [patch."https://github.com/TotalBS-Dev/BsDataUtils"]
 bs-mapping-data = { path = "deps/BsDataUtils/bs_mapping_data" }
 beatmap-core = { path = "deps/BsDataUtils/beatmap_core" }
+beatsaver-api = { path = "deps/BsDataUtils/beatsaver_api" }
 
 [patch."https://github.com/TotalBS-Dev/BeatcraftCore"]
 beatcraft-audiolib = { path = "deps/BeatcraftCore/beatcraft_audiolib" }

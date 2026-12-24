@@ -69,6 +69,7 @@ pub mod render;
 #[cfg(test)]
 pub mod tests;
 pub mod widgets;
+pub mod manager;
 
 pub static COLOR_NOTE_TOOL_ICON: ImageSource =
     egui::include_image!("../assets/textures/svg/color_note.svg");
