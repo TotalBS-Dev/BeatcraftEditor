@@ -229,28 +229,6 @@ impl Scanner {
                             Some(map_folder.join(v4.cover_image_filename))
                         };
 
-                        let audio_file = match map_folder.join(v4.audio.song_filename).canonicalize() {
-                            Err(err) => {
-                                errors.insert_next(err.into());
-                                return;
-                            }
-                            Ok(f) => {
-                                if f.starts_with(map_folder) {
-                                    f
-                                } else {
-                                    return;
-                                }
-                            }
-                        };
-
-                        let song_duration_seconds = match Self::get_audio_length(&audio_file) {
-                            Err(err) => {
-                                errors.insert_next(err);
-                                return;
-                            }
-                            Ok(d) => d,
-                        };
-
                         let mut mappers = Vec::new();
                         let mut lighters = Vec::new();
                         let mut sets: Vec<BeatmapSetScanData> = Vec::new();
@@ -291,7 +269,7 @@ impl Scanner {
                             author: v4.song.author,
                             mappers,
                             lighters,
-                            song_duration_seconds,
+                            song_duration_seconds: v4.audio.song_duration,
                             bpm: v4.audio.bpm,
                             sets,
                         }
