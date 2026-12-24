@@ -1,5 +1,5 @@
-use crate::widgets::keybind_hint::HintPart;
-use crate::{DB_KEYMAP, DB_LOGIC};
+pub mod keybind;
+
 use bitflags::bitflags;
 use egui::{Color32, Event, Id, Modifiers, Response, Ui, Widget};
 use keybinds::{Key, KeyInput, KeySeq, Match, Mods};
@@ -10,6 +10,7 @@ use std::hash::Hash;
 use std::ops::{BitAnd, BitOr, Not};
 use std::rc::Rc;
 use std::time::Duration;
+use crate::data::DB_KEYMAP;
 
 /// Use bitwise operators to build: | & !
 /// use check on the final object to check the built expression
@@ -383,18 +384,6 @@ pub struct KeymapSystem {
     pub text_safe: bool,
 }
 
-pub struct ContextGuard {
-    system_ctx: Rc<RwLock<Vec<&'static str>>>,
-    context: Vec<&'static str>,
-}
-
-impl Drop for ContextGuard {
-    fn drop(&mut self) {
-        let mut guard = self.system_ctx.write();
-        guard.retain(|c| !self.context.contains(c));
-    }
-}
-
 #[derive(Debug)]
 struct Keymap {
     condition: ContextCondition,
@@ -452,15 +441,15 @@ impl KeymapSystem {
             keybinds,
         };
         if let Some(Keymap {
-            condition,
-            keybinds,
-        }) = self.keymaps.insert(name, map)
+                        condition,
+                        keybinds,
+                    }) = self.keymaps.insert(name, map)
         {
-            tracing::warn!(target: DB_LOGIC, ?name, ?keybinds, ?condition, "double-registered keybind, replacing sequences")
+            tracing::warn!(target: DB_KEYMAP, ?name, ?keybinds, ?condition, "double-registered keybind, replacing sequences")
         }
     }
 
-    pub fn hide_key(&mut self, key: &'static str) {
+    pub fn hide_action(&mut self, key: &'static str) {
         self.hidden.push(key);
     }
 
@@ -468,7 +457,7 @@ impl KeymapSystem {
         if let Some(k) = self.keymaps.get_mut(name) {
             k.keybinds = keybinds;
         } else {
-            tracing::warn!(target: DB_LOGIC, ?name, ?keybinds, "Cannot assign key sequences to unregistered keybind");
+            tracing::warn!(target: DB_KEYMAP, ?name, ?keybinds, "Cannot assign key sequences to unregistered keybind");
         }
     }
 
@@ -477,7 +466,7 @@ impl KeymapSystem {
             if let Some(v) = self.keymaps.get_mut(name.as_str()) {
                 v.keybinds = val;
             } else {
-                tracing::warn!(target: DB_LOGIC, ?name, "Unregistered keybind id")
+                tracing::warn!(target: DB_KEYMAP, ?name, "Unregistered keybind id")
             }
         }
     }
@@ -508,7 +497,7 @@ impl KeymapSystem {
         if let Some(out) = self.get_sequence_string(name, sequence_separator) {
             out
         } else {
-            tracing::warn!(target: DB_LOGIC, ?name, "Keybind not registered");
+            tracing::warn!(target: DB_KEYMAP, ?name, "Keybind not registered");
             format!("<invalid: {name}>")
         }
     }
@@ -571,20 +560,8 @@ impl KeymapSystem {
             .map(|(other, _)| *other)
             .collect()
     }
-
-    /// WARNING: do not bind to `_`, bind to something like `_scope`, `_guard`, etc.
-    /// `_` drops instantly, while `_x` drops at the end of scope.
-    #[must_use]
-    pub fn scope_ctx(&mut self, context: Vec<&'static str>) -> ContextGuard {
-        for ctx in context.iter() {
-            self.push_ctx(ctx);
-        }
-        ContextGuard {
-            system_ctx: Rc::clone(&self.context),
-            context,
-        }
-    }
-
+    
+    /// pushes a new context to the stack.
     pub fn push_ctx(&mut self, ctx: &'static str) {
         let mut context = self.context.write();
         if !context.contains(&ctx) {
@@ -595,11 +572,6 @@ impl KeymapSystem {
             }
             context.push(ctx);
         }
-    }
-
-    pub fn remove_ctx(&mut self, ctx: &'static str) {
-        let mut context = self.context.write();
-        context.retain(|c| *c != ctx);
     }
 
     pub fn poll_events(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
@@ -620,8 +592,6 @@ impl KeymapSystem {
         let text_focus = ctx.egui_wants_keyboard_input();
         if text_focus {
             self.push_ctx(TEXT_FOCUS);
-        } else {
-            self.remove_ctx(TEXT_FOCUS);
         }
         let text_safe = self.text_safe && text_focus;
         self.text_focus_frame = text_safe;
@@ -723,7 +693,7 @@ impl KeymapSystem {
 
     pub fn check_triggered(&self, name: &'static str) -> KeyAction {
         let Some(km) = self.keymaps.get(name) else {
-            tracing::warn!(target: DB_LOGIC, ?name, "Unregistered keybind is untriggerable");
+            tracing::warn!(target: DB_KEYMAP, ?name, "Unregistered keybind is untriggerable");
             return KeyAction::NONE;
         };
         let Some(&action) = self.triggered.get(name) else {
@@ -890,7 +860,7 @@ impl KeymapSystem {
         edit: impl FnOnce(&mut Ui, &mut Vec<KeySeq>, Vec<Vec<String>>) -> Response,
     ) -> Response {
         let Some(current) = self.get_sequences(name) else {
-            tracing::warn!(target: DB_LOGIC, ?name, "Keybind not registered");
+            tracing::warn!(target: DB_KEYMAP, ?name, "Keybind not registered");
             let color = ui.visuals().error_fg_color;
             return ui.colored_label(color, format!("<invalid: {name}>"));
         };
@@ -989,136 +959,6 @@ pub fn key_seq_ui(ui: &mut Ui, seq: &[KeyInput]) {
     });
 }
 
-pub fn paint_key_seq_hint(
-    ctx: &egui::Context,
-    painter: &egui::Painter,
-    seq: &[KeyInput],
-    pos: egui::Pos2,
-    pivot: egui::Align2,
-    bg: Option<Color32>,
-) {
-    paint_hint_parts(ctx, painter, &[HintPart::Keys(seq)], pos, pivot, bg);
-}
-
-/// Paints a framed row of key sequences and plain text, anchored at `pos` by `pivot`.
-/// Registers no area and no widgets.
-pub fn paint_hint_parts(
-    ctx: &egui::Context,
-    painter: &egui::Painter,
-    parts: &[HintPart],
-    pos: egui::Pos2,
-    pivot: egui::Align2,
-    bg: Option<Color32>,
-) {
-    use std::sync::Arc;
-
-    let style = ctx.theme().default_style();
-    let v = &style.visuals;
-    let font = egui::TextStyle::Monospace.resolve(&style);
-    let (cap_pad, cap_gap, seq_gap, part_gap, margin) = (egui::vec2(6.0, 2.0), 3.0, 6.0, 8.0, 2.0);
-
-    // (galley, is_keycap, gap before this item)
-    let mut items: Vec<(Arc<egui::Galley>, bool, f32)> = Vec::new();
-    let text = |s: &str, color: Color32| painter.layout_no_wrap(s.to_owned(), font.clone(), color);
-
-    for (pi, part) in parts.iter().enumerate() {
-        let start = items.len();
-        match part {
-            HintPart::Text(s) => {
-                items.push((text(s, v.text_color()), false, 0.0));
-            }
-            HintPart::Keys(seq) => {
-                for (i, input) in seq.iter().enumerate() {
-                    if i > 0 {
-                        items.push((text("\u{203A}", v.weak_text_color()), false, seq_gap));
-                    }
-                    let (label, implies_shift) = key_label(input.key());
-                    let mut mods = input.mods();
-                    if implies_shift {
-                        mods |= Mods::SHIFT;
-                    }
-                    let mut first = i > 0;
-                    for m in mod_labels(mods) {
-                        let gap = if first { cap_gap } else { 0.0 };
-                        items.push((text(m, v.text_color()), true, gap));
-                        first = true;
-                        if !cfg!(target_os = "macos") {
-                            items.push((text("+", v.weak_text_color()), false, cap_gap));
-                        }
-                    }
-                    let gap = if first { cap_gap } else { 0.0 };
-                    items.push((text(&label, v.text_color()), true, gap));
-                }
-            }
-            HintPart::Labels(labels) => {
-                for (i, label) in labels.iter().enumerate() {
-                    if i > 0 {
-                        items.push((text("+", v.weak_text_color()), false, cap_gap));
-                    }
-                    let gap = if i > 0 { cap_gap } else { 0.0 };
-                    items.push((text(label, v.text_color()), true, gap));
-                }
-            }
-        }
-        if pi > 0
-            && let Some(first) = items.get_mut(start)
-        {
-            first.2 += part_gap;
-        }
-    }
-
-    if items.is_empty() {
-        return;
-    }
-
-    let content_h = items
-        .iter()
-        .map(|(g, cap, _)| g.size().y + if *cap { cap_pad.y * 2.0 } else { 0.0 })
-        .fold(0.0, f32::max);
-    let content_w: f32 = items
-        .iter()
-        .map(|(g, cap, gap)| g.size().x + if *cap { cap_pad.x * 2.0 } else { 0.0 } + gap)
-        .sum();
-
-    let size = egui::vec2(content_w, content_h) + egui::Vec2::splat(margin * 2.0);
-    let rect = pivot.anchor_size(pos, size);
-
-    if let Some(bg) = bg {
-        painter.rect(
-            rect,
-            4,
-            bg,
-            egui::Stroke::new(1f32, bg),
-            egui::StrokeKind::Inside,
-        );
-    }
-
-    let mut x = rect.min.x + margin;
-    let cy = rect.center().y;
-    for (galley, cap, gap) in items {
-        x += gap;
-        let gs = galley.size();
-        if cap {
-            let cap_rect = egui::Rect::from_min_size(
-                egui::pos2(x, cy - (gs.y + cap_pad.y * 2.0) / 2.0),
-                gs + cap_pad * 2.0,
-            );
-            painter.rect(
-                cap_rect,
-                4,
-                v.widgets.inactive.weak_bg_fill,
-                v.widgets.noninteractive.bg_stroke,
-                egui::StrokeKind::Inside,
-            );
-            painter.galley(cap_rect.min + cap_pad, galley, v.text_color());
-            x = cap_rect.max.x;
-        } else {
-            painter.galley(egui::pos2(x, cy - gs.y / 2.0), galley, v.text_color());
-            x += gs.x;
-        }
-    }
-}
-
 fn commit_seq(seqs: &mut Vec<KeySeq>, idx: usize, buf: &[KeyInput]) -> bool {
     let seq: KeySeq = buf.iter().copied().collect();
     if seqs.contains(&seq) {
@@ -1162,8 +1002,8 @@ fn remove_button(ui: &mut Ui) -> bool {
             .small()
             .frame(false),
     )
-    .on_hover_text("Remove")
-    .clicked()
+        .on_hover_text("Remove")
+        .clicked()
 }
 
 fn darken(c: Color32, amount: f32) -> Color32 {
