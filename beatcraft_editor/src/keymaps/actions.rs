@@ -79,30 +79,21 @@ impl KeyAction for Redo {
     }
 }
 
-new_key! {
-    /// Copies the selection into the clipboard.
-    Copy("copy")
-}
+new_key! { Copy("copy") }
 impl KeyAction for Copy {
     fn default_keys(&self) -> Vec<KeySeq> {
         keys!["Ctrl+c"]
     }
 }
 
-new_key! {
-    /// Cuts the selection into the clipboard.
-    Cut("cut")
-}
+new_key! { Cut("cut") }
 impl KeyAction for Cut {
     fn default_keys(&self) -> Vec<KeySeq> {
         keys!["Ctrl+x"]
     }
 }
 
-new_key! {
-    /// Pastes from the clipboard, overwriting any selection.
-    Paste("paste")
-}
+new_key! { Paste("paste") }
 impl KeyAction for Paste {
     fn default_keys(&self) -> Vec<KeySeq> {
         keys!["Ctrl+v"]

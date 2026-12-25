@@ -8,6 +8,7 @@ use beatcraft_audiolib::{AudioSystem, NativeOpenAL};
 use eframe::{CreationContext, Frame};
 use egui::{Context, RawInput, Ui};
 use parking_lot::RwLock;
+use crate::data::config::{load_app_data, RecentProject};
 use crate::editor::language::LANG;
 use crate::editor::scene::Scene;
 use crate::editor::status::Status;
@@ -26,15 +27,17 @@ pub struct AppState {
     pub scene: RwLock<Scene>,
     pub status: Arc<RwLock<Status>>,
     pub audio_system: RwLock<AudioSystem<NativeOpenAL>>,
+    pub recent_projects: RwLock<Vec<RecentProject>>,
 }
 
 impl AppState {
-    fn new(title: String) -> Self {
+    fn new(title: String, recent_projects: Vec<RecentProject>) -> Self {
         Self {
             debug: Default::default(),
             scene: Default::default(),
             status: Arc::new(RwLock::new(Status::new(title))),
             audio_system: RwLock::new(AudioSystem::new().expect("Failed to initialize audio engine")),
+            recent_projects: RwLock::new(recent_projects),
         }
     }
 }
@@ -48,10 +51,34 @@ pub struct App {
 impl App {
     pub fn new(cc: &CreationContext, file: Option<PathBuf>) -> Self {
 
+        let app_data = load_app_data().unwrap_or_default();
+
+        let mut keymaps = Self::init_keymap_system();
+
+        keymaps.update_from_map(app_data.keymaps.maps);
+
         Self {
-            state: Arc::new(AppState::new(LANG.get("app-name"))),
-            keymaps: Self::init_keymap_system(),
+            state: Arc::new(AppState::new(LANG.get("app-name"), app_data.recent_projects)),
+            keymaps,
         }
+    }
+
+    fn draw_top_bar(&mut self, ui: &mut Ui, frame: &mut Frame) {
+
+        egui::Panel::top("top_bar")
+            .exact_size(30.)
+            .show(ui, |ui| {
+                ui.add_space(2.);
+
+                egui::MenuBar::new()
+                    .ui(ui, |ui| {
+                        ui.menu_button(LANG.get("label-file-menu"), |ui| {
+
+                        });
+                    });
+
+            });
+
     }
 }
 
@@ -60,11 +87,12 @@ impl eframe::App for App {
         self.keymaps.poll_held(ui.ctx());
         self.state.audio_system.write().update();
 
+        self.draw_top_bar(ui, frame);
+
         {
             let scene = *self.state.scene.read();
             scene.draw(ui, frame, Arc::clone(&self.state));
 
-            // Both locks are released at the end of their statements.
             self.state.status.write().draw(ui, &self.state);
             let show_fps = self.state.debug.read().show_info;
 

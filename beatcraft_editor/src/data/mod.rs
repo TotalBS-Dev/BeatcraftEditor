@@ -1,6 +1,7 @@
 pub mod history;
 pub mod clipboard;
 pub mod math_interpreter;
+pub mod config;
 
 /// The display name of the app
 pub const APP_NAME: &str = "Beatcraft Editor";
