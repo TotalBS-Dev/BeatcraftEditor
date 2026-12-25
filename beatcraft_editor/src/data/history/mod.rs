@@ -1,4 +1,4 @@
-use crate::app::AppState;
+use crate::editor::AppState;
 
 /// Defines how a type of history entry is handled.
 pub trait HistoryEntry: 'static {

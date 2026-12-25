@@ -18,10 +18,10 @@ mapper = []
 [dependencies]
 # Graphics
 eframe = {
-    version = "0.37.0",
+    version = "0.38.1",
     default-features = false,
     features = [
-        "glow",
+        "wgpu",
         "accesskit",
         "default_fonts",
         "wayland",
@@ -29,9 +29,10 @@ eframe = {
         "system_fonts",
     ]
 }
-egui = { version = "0.37.0", features = ["serde"] }
-egui_extras = { version = "0.37.0", features = ["all_loaders"] }
+egui = { version = "0.38.1", features = ["serde"] }
+egui_extras = { version = "0.38.1", features = ["all_loaders"] }
 image = "0.25.10"
+wgpu = { version = "30.0", features = ["naga-ir", "glsl", "trace"] }
 
 # Math and data
 glam = { version = "0.34", features = ["bytemuck", "serde"] }

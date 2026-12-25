@@ -1,16 +1,24 @@
 pub mod keybind;
+pub mod actions;
+pub mod edit;
 
+use std::any::TypeId;
 use bitflags::bitflags;
-use egui::{Color32, Event, Id, Modifiers, Response, Ui, Widget};
+use egui::{Color32, Event, Id, Modifiers, PointerButton, Response, Ui, Widget};
 use keybinds::{Key, KeyInput, KeySeq, Match, Mods};
 use parking_lot::RwLock;
 use std::collections::{HashMap, HashSet};
+use std::collections::hash_map::Entry;
 use std::fmt::{Debug, Display, Formatter};
 use std::hash::Hash;
 use std::ops::{BitAnd, BitOr, Not};
 use std::rc::Rc;
-use std::time::Duration;
+use crate::editor::AppState;
 use crate::data::DB_KEYMAP;
+use crate::keymaps::keybind::KeyAction;
+
+use crate::widgets::keycap::{Keycap, KeycapChord};
+pub use edit::KeybindEdit;
 
 /// Use bitwise operators to build: | & !
 /// use check on the final object to check the built expression
@@ -225,6 +233,30 @@ const NAMED_KEYS: &[(egui::Key, Key)] = &[
     (egui::Key::F12, Key::F12),
 ];
 
+const KEY_NAMES: [(&str, &str); 9] = [
+    ("MouseLeft", "\u{E011}"),
+    ("MouseRight", "\u{E012}"),
+    ("MouseMiddle", "\u{E013}"),
+    ("Mouse4", "\u{E014}"),
+    ("Mouse5", "\u{E015}"),
+    ("ShiftKey", "\u{E001}"),
+    ("CtrlKey", "\u{E002}"),
+    ("AltKey", "\u{E003}"),
+    ("CmdKey", "\u{E004}"),
+];
+
+pub fn parse_seq(s: &str) -> Result<KeySeq, <KeySeq as std::str::FromStr>::Err> {
+    KEY_NAMES.iter().fold(s.to_owned(), |s, (name, c)| s.replace(name, c)).parse()
+}
+
+pub fn parse_keys(s: &str) -> KeySeq {
+    parse_seq(s).unwrap_or_else(|e| panic!("invalid keybind {s:?}: {e}"))
+}
+
+pub fn seq_name(seq: &KeySeq) -> String {
+    KEY_NAMES.iter().fold(seq.to_string(), |s, (name, c)| s.replace(c, name))
+}
+
 fn named_key(k: egui::Key) -> Option<Key> {
     NAMED_KEYS.iter().find(|(e, _)| *e == k).map(|(_, n)| *n)
 }
@@ -292,6 +324,7 @@ pub fn key_input(event: &Event) -> Option<KeyInput> {
             };
             Some(KeyInput::new(c, mods))
         }
+        Event::PointerButton { button, pressed: true, modifiers, .. } => mouse_input(*button, *modifiers),
         _ => None,
     }
 }
@@ -307,6 +340,22 @@ fn event_input(event: &Event, repeat_chars: &[char]) -> Option<(KeyInput, bool)>
         _ => false,
     };
     Some((input, repeat))
+}
+
+const MOUSE_KEYS: [(PointerButton, char, &str); 5] = [
+    (PointerButton::Primary, '\u{E011}', "Mouse Left"),
+    (PointerButton::Secondary, '\u{E012}', "Mouse Right"),
+    (PointerButton::Middle, '\u{E013}', "Mouse Middle"),
+    (PointerButton::Extra1, '\u{E014}', "Mouse 4"),
+    (PointerButton::Extra2, '\u{E015}', "Mouse 5"),
+];
+
+fn mouse_entry(k: Key) -> Option<(PointerButton, &'static str)> {
+    let Key::Char(c) = k else { return None; };
+    MOUSE_KEYS.iter()
+        .find_map(
+            |(b, x, l)| (*x == c).then(|| (*b, *l))
+        )
 }
 
 const MOD_KEYS: [(Mods, char); 4] = [
@@ -330,12 +379,17 @@ pub fn key_as_mod(k: Key) -> Option<Mods> {
     }
 }
 
-fn input_down(i: &egui::InputState, input: KeyInput, text_safe: bool) -> bool {
+fn types_text(input: KeyInput) -> bool {
+    mouse_entry(input.key()).is_none()
+        && !input.mods().intersects(Mods::CTRL | Mods::ALT | Mods::CMD)
+}
+
+fn input_down(i: &egui::InputState, input: KeyInput, text_safe: bool, held_keys: &HashSet<egui::Key>, held_buttons: &[PointerButton]) -> bool {
     if let Some(m) = key_as_mod(input.key()) {
         return i.modifiers.to_mods().contains(m);
     }
     let mut want = input.mods();
-    if text_safe && !want.intersects(Mods::CTRL | Mods::ALT | Mods::CMD) {
+    if text_safe && types_text(input) && !want.intersects(Mods::CTRL | Mods::ALT | Mods::CMD) {
         return false;
     }
     if matches!(input.key(), Key::Char(c) if c.is_uppercase()) {
@@ -347,7 +401,10 @@ fn input_down(i: &egui::InputState, input: KeyInput, text_safe: bool) -> bool {
             have.remove(m);
         }
     }
-    have == want && to_egui_key(input.key()).is_some_and(|k| i.key_down(k))
+    have == want && match mouse_entry(input.key()) {
+        Some((button, _)) => held_buttons.contains(&button),
+        None => to_egui_key(input.key()).is_some_and(|k| held_keys.contains(&k)),
+    }
 }
 
 /// Name of the context `poll` keeps in sync with egui's keyboard focus.
@@ -360,19 +417,19 @@ fn recording_id() -> Id {
 #[derive(Debug)]
 pub struct KeymapSystem {
     context: Rc<RwLock<Vec<&'static str>>>,
-    keymaps: HashMap<&'static str, Keymap>,
+    keymaps: HashMap<TypeId, Keymap>,
     /// Groups of contexts that can never be active together (used by conflict checks).
     exclusive: Vec<Vec<&'static str>>,
-    /// list of hidden keys that can't be written to the config file.
-    hidden: Vec<&'static str>,
     /// What happened to each bind this frame. Rebuilt by `poll`.
-    triggered: HashMap<&'static str, KeyAction>,
+    triggered: HashMap<TypeId, (KeyState, Mods)>,
     /// Single-key binds that were held last frame (for release detection).
-    was_down: HashSet<&'static str>,
+    was_down: HashSet<TypeId>,
+    held_keys: HashSet<egui::Key>,
+    held_buttons: Vec<PointerButton>,
     /// Keys typed so far in an unfinished sequence.
     pending: Vec<KeyInput>,
     /// Binds that match `pending` exactly but could still become longer ones.
-    deferred: Vec<&'static str>,
+    deferred: Vec<(TypeId, Mods)>,
     deadline: Option<f64>,
 
     recording_frame: bool,
@@ -386,13 +443,14 @@ pub struct KeymapSystem {
 
 #[derive(Debug)]
 struct Keymap {
+    action: Box<dyn KeyAction>,
     condition: ContextCondition,
     keybinds: Vec<KeySeq>,
 }
 
 bitflags! {
     #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-    pub struct KeyAction: u8 {
+    pub struct KeyState: u8 {
         const NONE      = 0b0000;
         const PRESSED   = 0b0001;
         const UNPRESSED = 0b0010;
@@ -405,13 +463,14 @@ impl Default for KeymapSystem {
     fn default() -> Self {
         Self {
             context: Default::default(),
-            keymaps: HashMap::new(),
-            exclusive: Vec::new(),
-            hidden: Vec::new(),
-            triggered: HashMap::new(),
-            was_down: HashSet::new(),
-            pending: Vec::new(),
-            deferred: Vec::new(),
+            keymaps: Default::default(),
+            exclusive: Default::default(),
+            triggered: Default::default(),
+            was_down: Default::default(),
+            held_keys: Default::default(),
+            held_buttons: Default::default(),
+            pending: Default::default(),
+            deferred: Default::default(),
             deadline: None,
             recording_frame: false,
             text_focus_frame: false,
@@ -430,49 +489,70 @@ impl KeymapSystem {
         Self::default()
     }
 
-    pub fn register_keybind(
-        &mut self,
-        name: &'static str,
-        condition: ContextCondition,
-        keybinds: Vec<KeySeq>,
-    ) {
-        let map = Keymap {
-            condition,
-            keybinds,
-        };
-        if let Some(Keymap {
-                        condition,
-                        keybinds,
-                    }) = self.keymaps.insert(name, map)
-        {
-            tracing::warn!(target: DB_KEYMAP, ?name, ?keybinds, ?condition, "double-registered keybind, replacing sequences")
+    pub fn register_keybind<K>(&mut self, action: K)
+    where
+        K: KeyAction,
+    {
+        let id = TypeId::of::<K>();
+
+        match self.keymaps.entry(id) {
+            Entry::Vacant(e) => {
+                let condition = action.condition();
+                let keybinds = action.default_keys();
+                e.insert(Keymap {
+                    action: Box::new(action),
+                    condition,
+                    keybinds,
+                });
+            }
+            Entry::Occupied(_) => {
+                tracing::warn!(target: DB_KEYMAP, name=action.name(), "double-registered keybind, replacing sequences")
+            }
         }
     }
 
-    pub fn hide_action(&mut self, key: &'static str) {
-        self.hidden.push(key);
-    }
-
-    pub fn update_keybind(&mut self, name: &'static str, keybinds: Vec<KeySeq>) {
-        if let Some(k) = self.keymaps.get_mut(name) {
-            k.keybinds = keybinds;
+    pub fn update_keybind(&mut self, name: &str, keybinds: Vec<KeySeq>) {
+        if let Some(k) = self.keymaps
+            .iter_mut()
+            .find_map(|(_, k)| (k.action.name() == name).then_some(&mut k.keybinds))
+        {
+            *k = keybinds;
         } else {
             tracing::warn!(target: DB_KEYMAP, ?name, ?keybinds, "Cannot assign key sequences to unregistered keybind");
         }
     }
 
-    pub fn update_from_map(&mut self, map: HashMap<String, Vec<KeySeq>>) {
-        for (name, val) in map {
-            if let Some(v) = self.keymaps.get_mut(name.as_str()) {
-                v.keybinds = val;
-            } else {
-                tracing::warn!(target: DB_KEYMAP, ?name, "Unregistered keybind id")
+    pub fn update_from_map(&mut self, map: HashMap<String, Vec<String>>) {
+        for (name, values) in map {
+            let seqs: Vec<KeySeq> = values
+                .iter()
+                .filter_map(|s| {
+                    parse_seq(s)
+                        .inspect_err(|_| tracing::warn!(target: DB_KEYMAP, ?name, ?s, "invalid key sequence"))
+                        .ok()
+                })
+                .collect();
+            if values.is_empty() || !seqs.is_empty() {
+                self.update_keybind(&name, seqs);
             }
         }
     }
 
-    pub fn get_sequences(&self, name: &'static str) -> Option<&[KeySeq]> {
-        Some(&self.keymaps.get(name)?.keybinds)
+    pub fn get_map(&self) -> HashMap<String, Vec<String>> {
+        self.keymaps
+            .values()
+            .filter(|km| !km.action.is_hidden())
+            .map(|km| (km.action.name().to_string(), km.keybinds.iter().map(seq_name).collect()))
+            .collect()
+    }
+
+    pub fn get_sequences(&self, name: &str) -> Option<&[KeySeq]> {
+        self.keymaps
+            .iter()
+            .find_map(
+                |(_, k)| (k.action.name() == name)
+                    .then_some(k.keybinds.as_slice())
+            )
     }
 
     pub fn get_sequence_string(
@@ -483,7 +563,7 @@ impl KeymapSystem {
         let maps = self.get_sequences(name)?;
         Some(
             maps.iter()
-                .map(ToString::to_string)
+                .map(seq_name)
                 .collect::<Vec<_>>()
                 .join(sequence_separator),
         )
@@ -502,16 +582,6 @@ impl KeymapSystem {
         }
     }
 
-    pub fn get_map(&self) -> HashMap<String, Vec<KeySeq>> {
-        let mut out = HashMap::new();
-        for (name, Keymap { keybinds, .. }) in self.keymaps.iter() {
-            if self.hidden.contains(name) {
-                continue;
-            };
-            out.insert(name.to_string(), keybinds.clone());
-        }
-        out
-    }
 
     /// Declares contexts that can never be active at the same time.
     /// Conflict checks ignore any combination containing two of them.
@@ -519,12 +589,16 @@ impl KeymapSystem {
         self.exclusive.push(group.to_vec());
     }
 
+    fn get_keymap(&self, name: &str) -> Option<&Keymap> {
+        self.keymaps.iter().find_map(|(_, keymap)| (keymap.action.name() == name).then_some(keymap))
+    }
+
     pub fn get_conflicts(&self, name: &'static str) -> Option<Vec<&'static str>> {
-        let base = self.keymaps.get(name)?;
+        let base = self.get_keymap(name)?;
         let mut out = Vec::with_capacity(16);
 
-        for (other, km) in self.keymaps.iter() {
-            if name == *other {
+        for (_, km) in self.keymaps.iter() {
+            if name == km.action.name() {
                 continue;
             }
             if !base
@@ -538,7 +612,7 @@ impl KeymapSystem {
                 .iter()
                 .any(|a| km.keybinds.iter().any(|b| seqs_clash(a, b)));
             if clash {
-                out.push(*other);
+                out.push(km.action.name());
             }
         }
 
@@ -546,18 +620,22 @@ impl KeymapSystem {
     }
 
     pub fn get_seq_conflicts(&self, name: &'static str, seq: &KeySeq) -> Vec<&'static str> {
-        let Some(base) = self.keymaps.get(name) else {
+        let Some(base) = self.get_keymap(name) else {
             return Vec::new();
         };
         self.keymaps
             .iter()
-            .filter(|(other, _)| **other != name)
+            .filter_map(|(_, other)| {
+                let name2 = other.action.name();
+                (name2 != name)
+                    .then_some((name2, other))
+            })
             .filter(|(_, km)| km.keybinds.iter().any(|b| seqs_clash(seq, b)))
             .filter(|(_, km)| {
                 base.condition
                     .overlaps_excluding(&km.condition, &self.exclusive)
             })
-            .map(|(other, _)| *other)
+            .map(|(other, _)| other)
             .collect()
     }
     
@@ -577,6 +655,24 @@ impl KeymapSystem {
     pub fn poll_events(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         self.triggered.clear();
         let now = raw_input.time.unwrap_or_else(|| ctx.input(|i| i.time));
+
+        for ev in &raw_input.events {
+            match ev {
+                Event::Key { key, pressed, .. } => {
+                    if *pressed { self.held_keys.insert(*key); }
+                    else { self.held_keys.remove(key); }
+                }
+                Event::PointerButton { button, pressed, .. } => {
+                    self.held_buttons.retain(|b| b != button);
+                    if *pressed { self.held_buttons.push(*button); }
+                }
+                Event::WindowFocused(false) => {
+                    self.held_keys.clear();
+                    self.held_buttons.clear();
+                }
+                _ => {}
+            }
+        }
 
         let recording = ctx
             .data(|d| d.get_temp::<f64>(recording_id()))
@@ -626,7 +722,7 @@ impl KeymapSystem {
             );
             let consumed = match event_input(ev, &repeat_chars) {
                 Some((input, repeat)) => {
-                    if text_safe && !input.mods().intersects(Mods::CTRL | Mods::ALT | Mods::CMD) {
+                    if text_safe && types_text(input) && !input.mods().intersects(Mods::CTRL | Mods::ALT | Mods::CMD) {
                         false
                     } else {
                         self.feed(input, repeat, now)
@@ -634,7 +730,11 @@ impl KeymapSystem {
                 }
                 None => false,
             };
-            !(consumed || (is_tab && !text_focus))
+            let passthrough = matches!(
+                ev,
+                Event::PointerButton { button: PointerButton::Primary | PointerButton::Secondary, .. }
+            );
+            !((consumed && !passthrough) || (is_tab && !text_focus))
         });
     }
 
@@ -644,38 +744,39 @@ impl KeymapSystem {
         }
         let text_safe = self.text_focus_frame;
 
-        let down_now: HashMap<&'static str, bool> = ctx.input(|i| {
+        let mods = ctx.input(|i| i.modifiers.to_mods());
+        let down_now: HashMap<TypeId, bool> = ctx.input(|i| {
             self.keymaps
                 .iter()
-                .filter_map(|(name, km)| {
+                .filter_map(|(id, km)| {
                     let mut hit = false;
                     let mut via_mod = false;
                     for seq in &km.keybinds {
                         if let [input] = seq.as_slice()
-                            && input_down(i, *input, text_safe)
+                            && input_down(i, *input, text_safe, &self.held_keys, &self.held_buttons)
                         {
                             hit = true;
                             via_mod |= key_as_mod(input.key()).is_some();
                         }
                     }
-                    hit.then_some((*name, via_mod))
+                    hit.then_some((*id, via_mod))
                 })
                 .collect()
         });
-        for (name, via_mod) in &down_now {
-            self.trigger(name, KeyAction::DOWN);
-            if *via_mod && !self.was_down.contains(name) {
-                self.trigger(name, KeyAction::PRESSED);
+        for (id, via_mod) in &down_now {
+            self.trigger(*id, KeyState::DOWN, mods);
+            if *via_mod && !self.was_down.contains(id) {
+                self.trigger(*id, KeyState::PRESSED, mods);
             }
         }
-        let released: Vec<&'static str> = self
+        let released: Vec<TypeId> = self
             .was_down
             .iter()
             .filter(|n| !down_now.contains_key(*n))
             .copied()
             .collect();
-        for name in released {
-            self.trigger(name, KeyAction::UNPRESSED);
+        for id in released {
+            self.trigger(id, KeyState::UNPRESSED, mods);
         }
         self.was_down = down_now.keys().copied().collect();
     }
@@ -686,65 +787,61 @@ impl KeymapSystem {
     }
 
     pub fn is_active(&self, name: &'static str) -> bool {
-        self.keymaps
-            .get(name)
+        self.get_keymap(name)
             .is_some_and(|km| km.condition.check(&self.context.read()))
     }
 
-    pub fn check_triggered(&self, name: &'static str) -> KeyAction {
-        let Some(km) = self.keymaps.get(name) else {
-            tracing::warn!(target: DB_KEYMAP, ?name, "Unregistered keybind is untriggerable");
-            return KeyAction::NONE;
+    /// Call once at the end of each frame, after `poll_held`.
+    pub fn check_keys(&self, app_state: &AppState) {
+        let fired: Vec<_> = {
+            let context = self.context.read();
+            self.triggered
+                .iter()
+                .filter_map(|(id, &(state, mods))| {
+                    let km = self.keymaps.get(id)?;
+                    km.condition
+                        .check(&context)
+                        .then_some((&km.action, state, mods))
+                })
+                .collect()
         };
-        let Some(&action) = self.triggered.get(name) else {
-            return KeyAction::NONE;
-        };
-        let context = self.context.read();
-        let active = km.condition.check(&context);
-        tracing::trace!(
-            target: DB_KEYMAP,
-            ?name,
-            condition = %km.condition,
-            context = ?*context,
-            ?action,
-            active,
-            "triggered keybind checked"
-        );
-        if active { action } else { KeyAction::NONE }
+
+        for (action, state, mods) in fired {
+            if state.contains(KeyState::PRESSED) {
+                action.on_press(mods, app_state);
+            }
+            if state.intersects(KeyState::PRESSED | KeyState::HELD) {
+                action.on_press_or_repeat(mods, app_state);
+            }
+            if state.contains(KeyState::DOWN) {
+                action.on_held(mods, app_state);
+            }
+            if state.contains(KeyState::UNPRESSED) {
+                action.on_release(mods, app_state);
+            }
+        }
+
+        // Contexts are rebuilt every frame.
+        self.context.write().clear();
     }
 
-    pub fn pressed(&self, name: &'static str) -> bool {
-        self.check_triggered(name).contains(KeyAction::PRESSED)
+    fn trigger(&mut self, id: TypeId, action: KeyState, mods: Mods) {
+        tracing::trace!(target: DB_KEYMAP, ?id, ?action, "key triggered");
+        let entry = self.triggered.entry(id).or_insert((KeyState::NONE, mods));
+        entry.0 |= action;
+        entry.1 = mods;
     }
 
-    pub fn pressed_or_repeat(&self, name: &'static str) -> bool {
-        self.check_triggered(name)
-            .intersects(KeyAction::PRESSED | KeyAction::HELD)
-    }
-
-    pub fn down(&self, name: &'static str) -> bool {
-        self.check_triggered(name).contains(KeyAction::DOWN)
-    }
-
-    pub fn released(&self, name: &'static str) -> bool {
-        self.check_triggered(name).contains(KeyAction::UNPRESSED)
-    }
-
-    fn trigger(&mut self, name: &'static str, action: KeyAction) {
-        tracing::trace!(target: DB_KEYMAP, ?name, ?action, "key triggered");
-        *self.triggered.entry(name).or_insert(KeyAction::NONE) |= action;
+    fn flush_deferred(&mut self) {
+        for (id, mods) in std::mem::take(&mut self.deferred) {
+            self.trigger(id, KeyState::PRESSED, mods);
+        }
     }
 
     fn reset_sequence(&mut self) {
         self.pending.clear();
         self.deferred.clear();
         self.deadline = None;
-    }
-
-    fn flush_deferred(&mut self) {
-        for name in std::mem::take(&mut self.deferred) {
-            self.trigger(name, KeyAction::PRESSED);
-        }
     }
 
     fn tick(&mut self, now: f64) {
@@ -765,15 +862,15 @@ impl KeymapSystem {
     fn feed(&mut self, input: KeyInput, repeat: bool, now: f64) -> bool {
         if repeat {
             tracing::trace!(target: DB_KEYMAP, key = %input, "key repeat");
-            let hits: Vec<&'static str> = self
+            let hits: Vec<TypeId> = self
                 .keymaps
                 .iter()
                 .filter(|(_, km)| km.keybinds.iter().any(|s| s.as_slice() == [input]))
-                .map(|(name, _)| *name)
+                .map(|(id, _)| *id)
                 .collect();
             let consumed = !hits.is_empty();
-            for name in hits {
-                self.trigger(name, KeyAction::HELD);
+            for id in hits {
+                self.trigger(id, KeyState::HELD, input.mods());
             }
             return consumed;
         }
@@ -803,14 +900,14 @@ impl KeymapSystem {
     }
 
     fn step(&mut self, now: f64) -> bool {
-        let mut exact: Vec<&'static str> = Vec::new();
+        let mut exact: Vec<TypeId> = Vec::new();
         let mut longer = false;
-        for (name, km) in &self.keymaps {
+        for (id, km) in &self.keymaps {
             for seq in &km.keybinds {
                 match seq.match_to(&self.pending) {
                     Match::Matched => {
-                        if !exact.contains(name) {
-                            exact.push(*name);
+                        if !exact.contains(id) {
+                            exact.push(*id);
                         }
                     }
                     Match::Prefix => longer = true,
@@ -819,16 +916,17 @@ impl KeymapSystem {
             }
         }
 
+        let mods = self.pending.last().map_or(Mods::NONE, |k| k.mods());
         match (exact.is_empty(), longer) {
             (false, false) => {
-                for name in exact {
-                    self.trigger(name, KeyAction::PRESSED);
+                for id in exact {
+                    self.trigger(id, KeyState::PRESSED, mods);
                 }
                 self.reset_sequence();
                 true
             }
             (false, true) => {
-                self.deferred = exact;
+                self.deferred = exact.into_iter().map(|id| (id, mods)).collect();
                 self.deadline = Some(now + self.timeout);
                 true
             }
@@ -843,13 +941,13 @@ impl KeymapSystem {
 
     pub fn seq_edit(&mut self, ui: &mut Ui, name: &'static str) -> Response {
         self.edit_row(ui, name, |ui, seqs, conflicts| {
-            ui.add(KeySeqEdit::new(name, seqs).conflicts_per_seq(conflicts))
+            ui.add(KeybindEdit::new(name, seqs).conflicts(conflicts))
         })
     }
 
     pub fn single_edit(&mut self, ui: &mut Ui, name: &'static str) -> Response {
         self.edit_row(ui, name, |ui, seqs, conflicts| {
-            ui.add(SingleKeyListEdit::new(name, seqs).conflicts_per_seq(conflicts))
+            ui.add(KeybindEdit::new(name, seqs).single().conflicts(conflicts))
         })
     }
 
@@ -907,6 +1005,9 @@ fn key_label(key: Key) -> (String, bool) {
     if let Some(m) = key_as_mod(key) {
         return (mod_labels(m).join(""), false);
     }
+    if let Some((_, label)) = mouse_entry(key) {
+        return (label.into(), false)
+    }
     match key {
         Key::Up => ("\u{2191}".into(), false),
         Key::Down => ("\u{2193}".into(), false),
@@ -918,534 +1019,34 @@ fn key_label(key: Key) -> (String, bool) {
     }
 }
 
-pub fn keycap(ui: &mut Ui, text: &str) -> Response {
-    let v = ui.visuals();
-    egui::Frame::new()
-        .fill(v.widgets.inactive.weak_bg_fill)
-        .stroke(v.widgets.noninteractive.bg_stroke)
-        .corner_radius(4)
-        .inner_margin(egui::Margin::symmetric(6, 2))
-        .show(ui, |ui| ui.label(egui::RichText::new(text).monospace()))
-        .response
-}
-
-pub fn key_input_ui(ui: &mut Ui, input: KeyInput) {
-    let (label, implies_shift) = key_label(input.key());
-    let mut mods = input.mods();
-    if implies_shift {
-        mods |= Mods::SHIFT;
-    }
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 3.0;
-        for m in mod_labels(mods) {
-            keycap(ui, m);
-            if !cfg!(target_os = "macos") {
-                ui.weak("+");
-            }
+impl From<KeyInput> for KeycapChord {
+    fn from(input: KeyInput) -> Self {
+        let (label, implies_shift) = key_label(input.key());
+        let mut mods = input.mods();
+        if implies_shift {
+            mods |= Mods::SHIFT;
         }
-        keycap(ui, &label);
-    });
-}
-
-pub fn key_seq_ui(ui: &mut Ui, seq: &[KeyInput]) {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
-        for (i, input) in seq.iter().enumerate() {
-            if i > 0 {
-                ui.weak("\u{203A}");
-            }
-            key_input_ui(ui, *input);
-        }
-    });
-}
-
-fn commit_seq(seqs: &mut Vec<KeySeq>, idx: usize, buf: &[KeyInput]) -> bool {
-    let seq: KeySeq = buf.iter().copied().collect();
-    if seqs.contains(&seq) {
-        return false;
-    }
-    if idx < seqs.len() {
-        seqs[idx] = seq;
-    } else {
-        seqs.push(seq);
-    }
-    true
-}
-
-fn recording_chip(ui: &mut Ui, buf: &[KeyInput]) {
-    if buf.is_empty() {
-        keycap(ui, "press keys\u{2026}");
-    } else {
-        key_seq_ui(ui, buf);
+        let caps = mod_labels(mods)
+            .into_iter()
+            .map(Keycap::new)
+            .chain([Keycap::new(label)]);
+        KeycapChord::new(caps).separator((!cfg!(target_os = "macos")).then_some("+"))
     }
 }
 
-fn outline(ui: &Ui, conflicting: bool, recording: bool) -> egui::Stroke {
-    let v = ui.visuals();
-    if conflicting {
-        egui::Stroke::new(1.5f32, v.error_fg_color)
-    } else if recording {
-        egui::Stroke::new(1.5f32, v.selection.stroke.color)
-    } else {
-        v.widgets.inactive.bg_stroke
-    }
+fn mouse_input(button: PointerButton, modifiers: Modifiers) -> Option<KeyInput> {
+    let (_, c, _) = MOUSE_KEYS.iter().find(|(b, _, _)| *b == button)?;
+    Some(KeyInput::new(*c, modifiers.to_mods()))
 }
 
-fn conflict_text(conflicts: &[String]) -> String {
-    format!("Conflicts with: {}", conflicts.join(", "))
-}
-
-fn remove_button(ui: &mut Ui) -> bool {
-    let red = ui.visuals().error_fg_color;
-    ui.add(
-        egui::Button::new(egui::RichText::new("\u{D7}").size(11.0).color(red))
-            .small()
-            .frame(false),
-    )
-        .on_hover_text("Remove")
-        .clicked()
-}
-
-fn darken(c: Color32, amount: f32) -> Color32 {
-    let m = |x: u8| (x as f32 * (1.0 - amount)) as u8;
-    Color32::from_rgb(m(c.r()), m(c.g()), m(c.b()))
-}
-
-fn add_button(ui: &mut Ui, empty: bool) -> bool {
-    let (rect, resp) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 16.0), egui::Sense::click());
-    let v = ui.visuals();
-    let painter = ui.painter();
-    if resp.hovered() {
-        let fill = darken(v.widgets.inactive.weak_bg_fill, 0.25);
-        painter.rect_filled(rect, 4, fill);
-    }
-    let color = if resp.hovered() {
-        v.strong_text_color()
-    } else {
-        v.text_color()
-    };
-    painter.text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        "\u{FF0B}",
-        egui::FontId::proportional(12.0),
-        color,
-    );
-    if empty {
-        painter.text(
-            rect.left_center() + egui::vec2(6.0, 0.0),
-            egui::Align2::LEFT_CENTER,
-            "Unbound",
-            egui::FontId::proportional(11.0),
-            v.weak_text_color(),
-        );
-    }
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text("Add binding")
-        .clicked()
-}
-
-pub struct SingleKeyEdit<'a> {
-    id: Id,
-    key: &'a mut Option<KeyInput>,
-    conflicts: Vec<String>,
-}
-
-impl<'a> Widget for SingleKeyEdit<'a> {
-    fn ui(self, ui: &mut Ui) -> Response {
-        self.show(ui)
-    }
-}
-
-impl<'a> SingleKeyEdit<'a> {
-    fn make_id(id_salt: impl Hash + Debug) -> Id {
-        Id::unique(("single_key_edit", id_salt))
-    }
-
-    pub fn new(id_salt: impl Hash + Debug, key: &'a mut Option<KeyInput>) -> Self {
-        Self {
-            id: Self::make_id(id_salt),
-            key,
-            conflicts: Vec::new(),
-        }
-    }
-
-    pub fn start_recording(ctx: &egui::Context, id_salt: impl Hash + Debug) {
-        let mods = ctx.input(|i| i.modifiers.to_mods());
-        ctx.data_mut(|d| d.insert_temp(Self::make_id(id_salt), (true, mods)));
-        KeymapSystem::mark_recording(ctx);
-    }
-
-    pub fn is_recording(ctx: &egui::Context, id_salt: impl Hash + Debug) -> bool {
-        ctx.data(|d| d.get_temp::<(bool, Mods)>(Self::make_id(id_salt)))
-            .is_some_and(|(active, _)| active)
-    }
-
-    pub fn conflicts<S: AsRef<str>>(mut self, names: impl IntoIterator<Item = S>) -> Self {
-        self.conflicts = names.into_iter().map(|s| s.as_ref().to_owned()).collect();
-        self
-    }
-
-    pub fn show(self, ui: &mut Ui) -> Response {
-        let Self { id, key, conflicts } = self;
-        let ctx = ui.ctx().clone();
-        let (was_active, prev_mods) = ctx
-            .data(|d| d.get_temp::<(bool, Mods)>(id))
-            .unwrap_or((false, Mods::NONE));
-        let have = ui.input(|i| i.modifiers.to_mods());
-        let mut active = was_active;
-        let mut changed = false;
-
-        if was_active {
-            KeymapSystem::mark_recording(&ctx);
-            ctx.request_repaint_after(Duration::from_millis(250));
-
-            let mut captured: Option<KeyInput> = None;
-            ui.input_mut(|i| {
-                i.events.retain(|ev| match key_input(ev) {
-                    Some(k) => {
-                        captured.get_or_insert(k);
-                        false
-                    }
-                    None => true,
-                })
-            });
-            if let Some(k) = captured {
-                active = false;
-                if k.key() != Key::Esc {
-                    *key = Some(KeyInput::new(k.key(), Mods::NONE));
-                    changed = true;
-                }
-            } else if let Some((m, _)) = MOD_KEYS
-                .iter()
-                .find(|(m, _)| have.contains(*m) && !prev_mods.contains(*m))
-            {
-                *key = mod_key(*m);
-                changed = true;
-                active = false;
-            }
-        }
-
-        let conflicting = !conflicts.is_empty();
-        let inner = egui::Frame::new()
-            .stroke(outline(ui, conflicting, active))
-            .corner_radius(4)
-            .inner_margin(egui::Margin::symmetric(8, 4))
-            .show(ui, |ui| match (active, *key) {
-                (true, _) => {
-                    ui.weak("press a key\u{2026}");
-                }
-                (false, Some(k)) => key_input_ui(ui, k),
-                (false, None) => {
-                    ui.weak("Unbound");
-                }
-            });
-        let mut response = inner
-            .response
-            .interact(egui::Sense::click())
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
-        response = if conflicting {
-            response.on_hover_text(conflict_text(&conflicts))
-        } else {
-            response.on_hover_text("Click to rebind, right-click to unbind")
-        };
-
-        if response.clicked() && !was_active {
-            active = true;
-            KeymapSystem::mark_recording(&ctx);
-        }
-        if response.secondary_clicked() {
-            *key = None;
-            changed = true;
-            active = false;
-        }
-        if was_active
-            && active
-            && ui.input(|i| i.pointer.any_pressed())
-            && !response.contains_pointer()
-        {
-            active = false;
-        }
-
-        ctx.data_mut(|d| d.insert_temp(id, (active, have)));
-        if changed {
-            response.mark_changed();
-        }
-        response
-    }
-}
-
-pub struct SingleKeyListEdit<'a> {
-    id: Id,
-    seqs: &'a mut Vec<KeySeq>,
-    conflicts: Vec<Vec<String>>,
-}
-
-impl<'a> Widget for SingleKeyListEdit<'a> {
-    fn ui(self, ui: &mut Ui) -> Response {
-        self.show(ui)
-    }
-}
-
-impl<'a> SingleKeyListEdit<'a> {
-    pub fn new(id_salt: impl Hash + Debug, seqs: &'a mut Vec<KeySeq>) -> Self {
-        Self {
-            id: Id::unique(("single_key_list", id_salt)),
-            seqs,
-            conflicts: Vec::new(),
-        }
-    }
-
-    pub fn conflicts_per_seq(mut self, per_seq: Vec<Vec<String>>) -> Self {
-        self.conflicts = per_seq;
-        self
-    }
-
-    pub fn show(self, ui: &mut Ui) -> Response {
-        let Self {
-            id,
-            seqs,
-            conflicts,
-        } = self;
-        let ctx = ui.ctx().clone();
-        let pending_id = id.with("pending");
-        let new_slot = id.with("new_slot");
-        let mut pending: bool = ctx.data(|d| d.get_temp(pending_id)).unwrap_or(false);
-        let mut changed = false;
-        let mut remove: Option<usize> = None;
-
-        let inner = ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            for i in 0..seqs.len() {
-                let single = match seqs[i].as_slice() {
-                    [k] => *k,
-                    _ => continue,
-                };
-                ui.horizontal(|ui| {
-                    let mut key = Some(single);
-                    let slot_conflicts = conflicts.get(i).cloned().unwrap_or_default();
-                    let resp =
-                        ui.add(SingleKeyEdit::new(id.with(i), &mut key).conflicts(&slot_conflicts));
-                    if resp.changed() {
-                        match key {
-                            Some(k) => {
-                                let new = KeySeq::from(k);
-                                if !seqs.contains(&new) {
-                                    seqs[i] = new;
-                                    changed = true;
-                                }
-                            }
-                            None => remove = Some(i),
-                        }
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if remove_button(ui) {
-                            remove = Some(i);
-                        }
-                    });
-                });
-            }
-
-            if pending {
-                let mut key = None;
-                ui.add(SingleKeyEdit::new(new_slot, &mut key));
-                if let Some(k) = key {
-                    let new = KeySeq::from(k);
-                    if !seqs.contains(&new) {
-                        seqs.push(new);
-                        changed = true;
-                    }
-                    pending = false;
-                } else if !SingleKeyEdit::is_recording(&ctx, new_slot) {
-                    pending = false;
-                }
-            } else if add_button(ui, seqs.is_empty()) {
-                SingleKeyEdit::start_recording(&ctx, new_slot);
-                pending = true;
-            }
-        });
-
-        if let Some(i) = remove {
-            seqs.remove(i);
-            changed = true;
-        }
-        ctx.data_mut(|d| d.insert_temp(pending_id, pending));
-
-        let mut response = inner.response;
-        if changed {
-            response.mark_changed();
-        }
-        response
-    }
-}
-
-#[derive(Clone, Default)]
-struct SeqRec {
-    target: Option<usize>,
-    buf: Vec<KeyInput>,
-    last: f64,
-}
-
-pub struct KeySeqEdit<'a> {
-    id: Id,
-    seqs: &'a mut Vec<KeySeq>,
-    conflicts: Vec<Vec<String>>,
-    idle: f64,
-}
-
-impl<'a> Widget for KeySeqEdit<'a> {
-    fn ui(self, ui: &mut Ui) -> Response {
-        self.show(ui)
-    }
-}
-
-impl<'a> KeySeqEdit<'a> {
-    pub fn new(id_salt: impl Hash + Debug, seqs: &'a mut Vec<KeySeq>) -> Self {
-        Self {
-            id: Id::unique(("key_seq_edit", id_salt)),
-            seqs,
-            conflicts: Vec::new(),
-            idle: 0.9,
-        }
-    }
-
-    pub fn conflicts_per_seq(mut self, per_seq: Vec<Vec<String>>) -> Self {
-        self.conflicts = per_seq;
-        self
-    }
-
-    pub fn idle(mut self, seconds: f64) -> Self {
-        self.idle = seconds;
-        self
-    }
-
-    pub fn show(self, ui: &mut Ui) -> Response {
-        let Self {
-            id,
-            seqs,
-            conflicts,
-            idle,
-        } = self;
-        let ctx = ui.ctx().clone();
-        let mut rec: SeqRec = ctx.data(|d| d.get_temp(id)).unwrap_or_default();
-        let was_recording = rec.target.is_some();
-        let now = ui.input(|i| i.time);
-        let mut changed = false;
-
-        if was_recording {
-            KeymapSystem::mark_recording(&ctx);
-            ctx.request_repaint_after(Duration::from_millis(250));
-
-            let mut captured = Vec::new();
-            ui.input_mut(|i| {
-                i.events.retain(|ev| match key_input(ev) {
-                    Some(k) => {
-                        captured.push(k);
-                        false
-                    }
-                    None => true,
-                })
-            });
-            for k in captured {
-                if k == KeyInput::new(Key::Esc, Mods::NONE) {
-                    rec = SeqRec::default();
-                    break;
-                }
-                rec.buf.push(k);
-                rec.last = now;
-            }
-            if let Some(idx) = rec.target
-                && !rec.buf.is_empty()
-                && now - rec.last > idle
-            {
-                changed |= commit_seq(seqs, idx, &rec.buf);
-                rec = SeqRec::default();
-            }
-        }
-
-        let mut remove = None;
-        let mut start = None;
-        let inner = ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            for (i, seq) in seqs.iter().enumerate() {
-                let recording_this = rec.target == Some(i);
-                let row_conflicts = conflicts.get(i).map(Vec::as_slice).unwrap_or(&[]);
-                ui.horizontal(|ui| {
-                    let frame = egui::Frame::new()
-                        .stroke(outline(ui, !row_conflicts.is_empty(), recording_this))
-                        .corner_radius(4)
-                        .inner_margin(egui::Margin::symmetric(6, 4))
-                        .show(ui, |ui| {
-                            if recording_this {
-                                recording_chip(ui, &rec.buf);
-                            } else {
-                                key_seq_ui(ui, seq.as_slice());
-                            }
-                        })
-                        .response;
-                    if !recording_this {
-                        let chip = frame
-                            .interact(egui::Sense::click())
-                            .on_hover_cursor(egui::CursorIcon::PointingHand);
-                        let chip = if row_conflicts.is_empty() {
-                            chip.on_hover_text("Click to re-record")
-                        } else {
-                            chip.on_hover_text(conflict_text(row_conflicts))
-                        };
-                        if chip.clicked() {
-                            start = Some(i);
-                        }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if remove_button(ui) {
-                                remove = Some(i);
-                            }
-                        });
-                    }
-                });
-            }
-            if rec.target == Some(seqs.len()) {
-                egui::Frame::new()
-                    .stroke(outline(ui, false, true))
-                    .corner_radius(4)
-                    .inner_margin(egui::Margin::symmetric(6, 4))
-                    .show(ui, |ui| recording_chip(ui, &rec.buf));
-            } else if add_button(ui, seqs.is_empty()) {
-                start = Some(seqs.len());
-            }
-        });
-        let mut response = inner.response;
-
-        if let Some(i) = remove {
-            seqs.remove(i);
-            changed = true;
-            rec = SeqRec::default();
-        }
-        if let Some(i) = start {
-            rec = SeqRec {
-                target: Some(i),
-                last: now,
-                ..SeqRec::default()
-            };
-            KeymapSystem::mark_recording(&ctx);
-        }
-        if was_recording
-            && start.is_none()
-            && ui.input(|i| i.pointer.any_pressed())
-            && !response.contains_pointer()
-        {
-            if let Some(idx) = rec.target
-                && !rec.buf.is_empty()
-            {
-                changed |= commit_seq(seqs, idx, &rec.buf);
-            }
-            rec = SeqRec::default();
-        }
-
-        ctx.data_mut(|d| d.insert_temp(id, rec));
-        if changed {
-            response.mark_changed();
-        }
-        response
+fn recorded_input(ev: &Event, area: Option<egui::Rect>) -> Option<KeyInput> {
+    match ev {
+        Event::PointerButton {
+            button: button @ (PointerButton::Primary | PointerButton::Secondary),
+            pos, pressed, modifiers,
+        } => (!pressed && area.is_some_and(|r| r.contains(*pos)))
+            .then(|| mouse_input(*button, *modifiers))
+            .flatten(),
+        _ => key_input(ev),
     }
 }

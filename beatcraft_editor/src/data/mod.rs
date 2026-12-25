@@ -1,4 +1,6 @@
 pub mod history;
+pub mod clipboard;
+pub mod math_interpreter;
 
 /// The display name of the app
 pub const APP_NAME: &str = "Beatcraft Editor";
@@ -21,8 +23,6 @@ pub const DB_KEYMAP: &str = "keymap";
 /// Undo/Redo
 pub const DB_HISTORY: &str = "history";
 
-
-
 pub const DEBUG_TARGETS: &[&str] = &[
     DB_MAIN,
     DB_DATA,
@@ -32,3 +32,5 @@ pub const DEBUG_TARGETS: &[&str] = &[
     DB_KEYMAP,
     DB_HISTORY,
 ];
+
+pub const BUTTON_ROW_HEIGHT: f32 = 25.;

@@ -3,14 +3,15 @@ use clap::Parser;
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::{fmt, EnvFilter, Layer};
 use tracing_subscriber::prelude::*;
-use crate::app::App;
+use crate::editor::App;
 use crate::data::{APP_NAME, DB_MAIN, DEBUG_TARGETS};
 
-pub mod app;
+pub mod editor;
 pub mod data;
 pub mod keymaps;
 pub mod render;
 pub mod widgets;
+pub mod scenes;
 
 #[derive(clap::Parser)]
 #[command(name = "Beatcraft Editor", version)]
