@@ -1,10 +1,12 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
+use std::str::FromStr;
 use beatsaver_api::BeatSaverAPI;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use crate::data::DB_MAIN;
 use crate::editor::fonts::UiFont;
 
 #[derive(thiserror::Error, Debug)]
@@ -100,6 +102,20 @@ pub enum ProjectKind {
     Lightshow,
 }
 
+impl FromStr for ProjectKind {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(match s {
+            "EnvironmentMesh" => Self::EnvironmentMesh,
+            "SaberMesh" => Self::SaberMesh,
+            "NoteMesh" => Self::NoteMesh,
+            "Beatmap" => Self::Beatmap,
+            "Lightshow" => Self::Lightshow,
+            _ => return Err(())
+        })
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecentProject {
     pub modified: DateTime<Utc>,
@@ -145,7 +161,7 @@ impl AppData {
     pub fn update(&mut self) {
         if let Some(old) = &mut self.catch_all {
             if let Some(Value::Array(recents)) = old.get("recents") {
-
+                tracing::debug!(target: DB_MAIN, "Updating old recents list to new format");
                 for val in recents {
                     let Some(Value::Number(modified)) = val.get("modified") else {
                         continue;
@@ -162,11 +178,13 @@ impl AppData {
                     let Some(modified) = DateTime::from_timestamp(timestamp, 0) else {
                         continue;
                     };
-                    let Ok(kind) = serde_json::from_str(kind) else {
+                    let Ok(kind) = kind.parse() else {
+                        tracing::debug!(target: DB_MAIN, "Failed to parse project kind");
                         continue;
                     };
                     let path = PathBuf::from(path);
 
+                    tracing::debug!(target: DB_MAIN, ?modified, ?path, ?kind, "Updated project");
                     self.recent_projects.push(RecentProject {
                         modified,
                         path,

@@ -34,7 +34,7 @@ pub fn draw(ui: &mut Ui, _frame: &mut Frame, state: Arc<AppState>) {
 }
 
 fn editors(ui: &mut Ui, state: &AppState) {
-    ui.add(SectionHeading::new(LANG.get("editors")));
+    ui.add(SectionHeading::new(LANG.get("editor.plural")));
 
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(12.0, 12.0);
@@ -77,11 +77,11 @@ fn recent_projects(ui: &mut Ui, state: &AppState) {
             .unwrap_or(project.path.as_os_str())
             .to_string_lossy();
         let kind = LANG.get(match project.kind {
-            ProjectKind::EnvironmentMesh => "environment-editor",
-            ProjectKind::SaberMesh => "saber-editor",
-            ProjectKind::NoteMesh => "note-editor",
-            ProjectKind::Beatmap => "beatmap-editor",
-            ProjectKind::Lightshow => "lightshow-editor",
+            ProjectKind::EnvironmentMesh => "environment",
+            ProjectKind::SaberMesh => "saber",
+            ProjectKind::NoteMesh => "note",
+            ProjectKind::Beatmap => "beatmap",
+            ProjectKind::Lightshow => "lightshow",
         });
         let modified = project.modified.with_timezone(&Local).format("%Y-%m-%d %H:%M");
         let subtitle = format!("{kind} · {modified} · {}", project.path.display());

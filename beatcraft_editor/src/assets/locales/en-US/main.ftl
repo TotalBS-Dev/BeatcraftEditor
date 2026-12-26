@@ -9,13 +9,20 @@ chain-note = Chain note
 arc = Arc
 obstacle-text = Wall text
 
-editors = Editors
+editor = Editor
+    .plural = Editors
 
-environment-editor = Environment Editor
-beatmap-editor = Beatmap Editor
-note-editor = Note Editor
-saber-editor = Saber Editor
-lightshow-editor = Lightshow Editor
+environment = Environment
+beatmap = Beatmap
+note = Note
+saber = Saber
+lightshow = Lightshow
+
+environment-editor = { environment } { editor }
+beatmap-editor = { beatmap } { editor }
+note-editor = { note } { editor }
+saber-editor = { saber } { editor }
+lightshow-editor = { lightshow } { editor }
 
 open = Open
 close = Close
