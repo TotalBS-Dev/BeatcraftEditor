@@ -10,7 +10,7 @@ A mesh and beatmap editor for Beatcraft.
 ## Third-party libraries
 
 - Apache License 2.0 (453)
-- MIT License (136)
+- MIT License (141)
 - Unicode License v3 (20)
 - BSD 3-Clause "New" or "Revised" License (16)
 - Mozilla Public License 2.0 (12)
@@ -14197,11 +14197,16 @@ SOFTWARE.
 
 Used by:
 
+- [beatsaver-api 0.1.0](https://crates.io/crates/beatsaver-api)
 - [bs-mapping-data 0.1.0](https://github.com/TotalBS-Dev/BsDataUtils)
+- [schema-gen 0.1.0](https://crates.io/crates/schema-gen)
+- [schema-gen-proc 0.1.0](https://crates.io/crates/schema-gen-proc)
 - [block2 0.5.1](https://github.com/madsmtm/objc2)
 - [block2 0.6.2](https://github.com/madsmtm/objc2)
 - [dispatch 0.2.0](http://github.com/SSheldon/rust-dispatch)
 - [dpi 0.1.2](https://github.com/rust-windowing/winit)
+- [fast-serde-flatten-derive 0.1.0](https://github.com/westbot657/fast-serde-flatten)
+- [fast-serde-flatten 0.1.0](https://github.com/westbot657/fast-serde-flatten)
 - [libm 0.2.16](https://github.com/rust-lang/compiler-builtins)
 - [objc-sys 0.3.5](https://github.com/madsmtm/objc2)
 - [objc2-app-kit 0.2.2](https://github.com/madsmtm/objc2)
