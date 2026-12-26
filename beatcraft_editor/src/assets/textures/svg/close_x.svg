@@ -1,0 +1,6 @@
+<svg
+  viewBox="0 0 50 50"
+  xmlns="http://www.w3.org/2000/svg">
+    <path stroke="#D11" stroke-width="10" stroke-linecap="round"
+     d = "M5,5 L45,45 M5,45 L45,5" />
+</svg>

@@ -1,4 +1,3 @@
-pub mod keycap;
 pub mod image_card;
 pub mod bar_slider;
 pub mod tracked;
@@ -8,3 +7,5 @@ pub mod enum_selector;
 pub mod menubar;
 pub mod main_menu;
 pub mod link_prompt;
+pub mod rich_markdown;
+pub mod keybinds;

@@ -1,3 +1,5 @@
+use egui::{include_image, ImageSource};
+
 pub mod history;
 pub mod clipboard;
 pub mod math_interpreter;
@@ -35,3 +37,6 @@ pub const DEBUG_TARGETS: &[&str] = &[
 ];
 
 pub const BUTTON_ROW_HEIGHT: f32 = 25.;
+
+
+pub const CLOSE_X: ImageSource = include_image!("../assets/textures/svg/close_x.svg");

@@ -2,25 +2,25 @@ pub mod keybind;
 pub mod actions;
 pub mod edit;
 
-use std::any::TypeId;
+use crate::data::DB_KEYMAP;
+use crate::editor::AppState;
+use crate::keymaps::keybind::KeyAction;
 use bitflags::bitflags;
 use egui::{Color32, Event, Id, Modifiers, PointerButton, Response, Ui, Widget};
 use keybinds::{Key, KeyInput, KeySeq, Match, Mods};
 use parking_lot::RwLock;
-use std::collections::{HashMap, HashSet};
+use std::any::TypeId;
 use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
 use std::fmt::{Debug, Display, Formatter};
 use std::hash::Hash;
 use std::ops::{BitAnd, BitOr, Deref, DerefMut, Not};
 use std::rc::Rc;
 use std::sync::Arc;
-use crate::editor::AppState;
-use crate::data::DB_KEYMAP;
-use crate::keymaps::keybind::KeyAction;
 
-use crate::widgets::keycap::{Keycap, KeycapChord};
-pub use edit::KeybindEdit;
 use crate::editor::language::LANG;
+pub use crate::widgets::keybinds::KeybindEdit;
+use crate::widgets::keybinds::keycap::{Keycap, KeycapChord};
 
 /// Use bitwise operators to build: | & !
 /// use check on the final object to check the built expression
@@ -184,7 +184,7 @@ pub fn ctx(c: &'static str) -> ContextCondition {
 
 pub const ALWAYS: ContextCondition = ContextCondition::Always;
 
-trait ModConv {
+pub trait ModConv {
     fn to_mods(&self) -> Mods;
 }
 impl ModConv for Modifiers {
@@ -360,7 +360,7 @@ fn mouse_entry(k: Key) -> Option<(PointerButton, &'static str)> {
         )
 }
 
-const MOD_KEYS: [(Mods, char); 4] = [
+pub const MOD_KEYS: [(Mods, char); 4] = [
     (Mods::SHIFT, '\u{E001}'),
     (Mods::CTRL, '\u{E002}'),
     (Mods::ALT, '\u{E003}'),
@@ -1011,7 +1011,7 @@ impl KeymapSystem {
     }
 }
 
-fn mod_labels(mods: Mods) -> Vec<&'static str> {
+pub fn mod_labels(mods: Mods) -> Vec<&'static str> {
     let mut v = Vec::new();
     for (m, mac, other) in [
         (Mods::CTRL, "\u{2303}", "Ctrl"),
@@ -1031,12 +1031,9 @@ fn mod_labels(mods: Mods) -> Vec<&'static str> {
     v
 }
 
-fn key_label(key: Key) -> (String, bool) {
+pub fn key_label(key: Key) -> (String, bool) {
     if let Some(m) = key_as_mod(key) {
         return (mod_labels(m).join(""), false);
-    }
-    if let Some((_, label)) = mouse_entry(key) {
-        return (label.into(), false)
     }
     match key {
         Key::Up => ("\u{2191}".into(), false),
@@ -1064,12 +1061,12 @@ impl From<KeyInput> for KeycapChord {
     }
 }
 
-fn mouse_input(button: PointerButton, modifiers: Modifiers) -> Option<KeyInput> {
+pub fn mouse_input(button: PointerButton, modifiers: Modifiers) -> Option<KeyInput> {
     let (_, c, _) = MOUSE_KEYS.iter().find(|(b, _, _)| *b == button)?;
     Some(KeyInput::new(*c, modifiers.to_mods()))
 }
 
-fn recorded_input(ev: &Event, area: Option<egui::Rect>) -> Option<KeyInput> {
+pub fn recorded_input(ev: &Event, area: Option<egui::Rect>) -> Option<KeyInput> {
     match ev {
         Event::PointerButton {
             button: button @ (PointerButton::Primary | PointerButton::Secondary),

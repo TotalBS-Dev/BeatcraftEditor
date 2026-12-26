@@ -10,6 +10,7 @@ use egui_extras::{Column, TableBuilder};
 
 use KeybindGroupPosition::{Full, Left, NewLeft, NewRight, Right};
 use crate::widgets::bar_slider::BarSlider;
+use crate::widgets::rich_markdown::rich_md;
 
 struct SectionDef {
     id: &'static str,
@@ -214,7 +215,7 @@ fn key_table(ui: &mut Ui, salt: (&str, usize), entries: &[&Entry], keymaps: &mut
         .striped(true)
         .vscroll(false)
         .column(Column::exact(name_width))
-        .column(Column::remainder())
+        .column(Column::remainder().clip(true))
         .body(|mut body| {
             for (entry, height) in entries.iter().zip(heights) {
                 body.row(height, |mut row| {
@@ -222,7 +223,7 @@ fn key_table(ui: &mut Ui, salt: (&str, usize), entries: &[&Entry], keymaps: &mut
                         ui.add_space(6.0);
                         let key = entry.action.translation_key();
                         ui.add(egui::Label::new(LANG.get(key)).truncate())
-                            .on_hover_text(LANG.get(&format!("{key}.description")));
+                            .on_hover_text(rich_md(ui, &LANG.get(&format!("{key}.description"))));
                     });
                     row.col(|ui| {
                         let name = entry.action.name();
@@ -261,7 +262,7 @@ pub fn draw(ui: &mut Ui, _frame: &mut Frame, _state: Arc<AppState>, keymaps: &mu
                     });
                     ui.horizontal(|ui| {
                         ui.label(LANG.get("keybinds-sequence-timeout"))
-                            .on_hover_text(LANG.get("keybinds-sequence-timeout.description"));
+                            .on_hover_text(rich_md(ui, &LANG.get("keybinds-sequence-timeout.description")));
                         ui.add(
                             BarSlider::new(&mut keymaps.timeout, 0.1..=2.0)
                                 .step_by(0.05)
