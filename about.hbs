@@ -1,0 +1,31 @@
+# Beatcraft Editor
+
+A mesh and beatmap editor for Beatcraft.
+
+## Fonts
+
+- [Monocraft](https://github.com/IdreesInc/Monocraft), SIL Open Font License 1.1, patched with [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) glyphs
+- [Source Code Pro](https://github.com/adobe-fonts/source-code-pro), SIL Open Font License 1.1
+
+## Third-party libraries
+
+{{#each overview}}
+- {{{name}}} ({{count}})
+{{/each}}
+
+## Licenses
+
+{{#each licenses}}
+### {{{name}}}
+
+Used by:
+
+{{#each used_by}}
+- [{{{crate.name}}} {{crate.version}}]({{#if crate.repository}}{{{crate.repository}}}{{else}}https://crates.io/crates/{{{crate.name}}}{{/if}})
+{{/each}}
+
+~~~~text
+{{{text}}}
+~~~~
+
+{{/each}}

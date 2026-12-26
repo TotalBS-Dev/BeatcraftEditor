@@ -110,8 +110,17 @@ main-menu-backdrop = Animated background
 link-prompt-title = Open this link in the browser?
 link-prompt-copy = Copy link
 
+## Settings
+settings-keybinds = { keybinds }
+settings-language = Language
+settings-about = About
 
 ## Keybinds
+keybinds = Keybinds
+
+keybinds-sequence-timeout = Sequence timeout
+    .description = How long after pressing a key that a sequence assumes no more input is coming and fires
+
 keygroup-general = Global
     .general = General
     .camera = Camera

@@ -8,7 +8,8 @@ use crate::keymaps::keybind::KeyAction;
 use egui::Id;
 use egui_extras::{Column, TableBuilder};
 
-use KeybindGroupPosition::{Full, Left, Right};
+use KeybindGroupPosition::{Full, Left, NewLeft, NewRight, Right};
+use crate::widgets::bar_slider::BarSlider;
 
 struct SectionDef {
     id: &'static str,
@@ -23,7 +24,6 @@ struct GroupDef {
 }
 
 /// Every section and group, in display order.
-/// Every section and group, in display order.
 const SECTIONS: &[SectionDef] = &[
     SectionDef {
         id: "general",
@@ -31,15 +31,15 @@ const SECTIONS: &[SectionDef] = &[
         groups: &[
             GroupDef { id: "general", title_key: "keygroup-general.general", position: Left },
             GroupDef { id: "camera", title_key: "keygroup-general.camera", position: Right },
-            GroupDef { id: "visuals", title_key: "keygroup-general.visuals", position: Full },
+            GroupDef { id: "visuals", title_key: "keygroup-general.visuals", position: Right },
         ],
     },
     SectionDef {
         id: "mesh",
         title_key: "keygroup-mesh",
         groups: &[
-            GroupDef { id: "visuals", title_key: "keygroup-mesh.visuals", position: Full },
             GroupDef { id: "parts", title_key: "keygroup-mesh.parts", position: Left },
+            GroupDef { id: "visuals", title_key: "keygroup-mesh.visuals", position: Right },
             GroupDef { id: "geometry", title_key: "keygroup-mesh.geometry", position: Right },
         ],
     },
@@ -48,11 +48,11 @@ const SECTIONS: &[SectionDef] = &[
         title_key: "keygroup-beatmap",
         groups: &[
             GroupDef { id: "tools", title_key: "keygroup-beatmap.tools", position: Left },
-            GroupDef { id: "placement", title_key: "keygroup-beatmap.placement", position: Left },
-            GroupDef { id: "playback", title_key: "keygroup-beatmap.playback", position: Left },
-            GroupDef { id: "note-type", title_key: "keygroup-beatmap.note-type", position: Right },
-            GroupDef { id: "note-color", title_key: "keygroup-beatmap.note-color", position: Right },
             GroupDef { id: "cut-direction", title_key: "keygroup-beatmap.cut-direction", position: Right },
+            GroupDef { id: "note-type", title_key: "keygroup-beatmap.note-type", position: NewLeft },
+            GroupDef { id: "note-color", title_key: "keygroup-beatmap.note-color", position: Right },
+            GroupDef { id: "placement", title_key: "keygroup-beatmap.placement", position: Left },
+            GroupDef { id: "playback", title_key: "keygroup-beatmap.playback", position: Right },
         ],
     },
     SectionDef {
@@ -82,7 +82,22 @@ pub struct KeybindSettingsLayout {
 enum KeybindGroupPosition {
     Left,
     Right,
+    /// Start a new pair of columns, with this group on the left.
+    NewLeft,
+    /// Start a new pair of columns, with this group on the right.
+    NewRight,
     Full,
+}
+
+impl KeybindGroupPosition {
+    fn is_right(self) -> bool {
+        matches!(self, Self::Right | Self::NewRight)
+    }
+
+    /// Whether a group here can share a column block with the groups before it.
+    fn joins_previous(self) -> bool {
+        matches!(self, Self::Left | Self::Right)
+    }
 }
 
 struct KeybindSection {
@@ -149,8 +164,10 @@ impl KeybindSettingsLayout {
             ui.vertical_centered(|ui| ui.heading(LANG.get(section.def.title_key)));
             ui.separator();
 
-            // Each chunk is either one Full group or a run of Left/Right groups.
-            for chunk in section.groups.chunk_by(|a, b| a.def.position != Full && b.def.position != Full) {
+            for chunk in section
+                .groups
+                .chunk_by(|a, b| a.def.position != Full && b.def.position.joins_previous())
+            {
                 if chunk[0].def.position == Full {
                     let group = &chunk[0];
                     ui.vertical_centered(|ui| ui.strong(LANG.get(group.def.title_key)));
@@ -163,7 +180,7 @@ impl KeybindSettingsLayout {
                 } else {
                     ui.columns(2, |columns| {
                         for group in chunk {
-                            let ui = &mut columns[usize::from(group.def.position == Right)];
+                            let ui = &mut columns[usize::from(group.def.position.is_right())];
                             ui.vertical_centered(|ui| ui.strong(LANG.get(group.def.title_key)));
                             let entries: Vec<&Entry> = group.keys.iter().collect();
                             key_table(ui, (group.def.title_key, 0), &entries, keymaps);
@@ -177,7 +194,6 @@ impl KeybindSettingsLayout {
     }
 }
 fn key_table(ui: &mut Ui, salt: (&str, usize), entries: &[&Entry], keymaps: &mut KeymapSystem) {
-    // Rows need a height up front, so use what each editor measured last frame.
     let height_id = |entry: &Entry| Id::unique(("key_row_height", entry.action.name()));
     let heights: Vec<f32> = entries
         .iter()
@@ -192,7 +208,6 @@ fn key_table(ui: &mut Ui, salt: (&str, usize), entries: &[&Entry], keymaps: &mut
             ui.painter().layout_no_wrap(label, font.clone(), color).size().x
         })
         .fold(0.0, f32::max);
-    // Leave at least some room for the keycaps.
     let name_width = (widest + 8.0).min(ui.available_width() * 0.65);
     TableBuilder::new(ui)
         .id_salt(salt)
@@ -233,14 +248,29 @@ thread_local! {
 
 pub fn draw(ui: &mut Ui, _frame: &mut Frame, _state: Arc<AppState>, keymaps: &mut KeymapSystem) {
     egui::CentralPanel::default().show(ui, |ui| {
+
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             let full_width = ui.available_width();
             ui.horizontal_top(|ui| {
                 const MARGIN: f32 = 0.15;
-                // A quarter on the left, half for content, a quarter left over.
                 ui.add_space(full_width * MARGIN);
                 ui.vertical(|ui| {
                     ui.set_width(full_width * (1. - (2. * MARGIN)));
+                    ui.vertical_centered(|ui| {
+                        ui.heading(LANG.get("keybinds"));
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label(LANG.get("keybinds-sequence-timeout"))
+                            .on_hover_text(LANG.get("keybinds-sequence-timeout.description"));
+                        ui.add(
+                            BarSlider::new(&mut keymaps.timeout, 0.1..=2.0)
+                                .step_by(0.05)
+                                .show_value(true)
+                                .decimals(2)
+                                .suffix(" s"),
+                        );
+                    });
+                    ui.add_space(12.);
                     LAYOUT.with(|layout| layout.show(ui, keymaps));
                 });
             });
