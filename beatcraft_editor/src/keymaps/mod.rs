@@ -20,6 +20,7 @@ use crate::keymaps::keybind::KeyAction;
 
 use crate::widgets::keycap::{Keycap, KeycapChord};
 pub use edit::KeybindEdit;
+use crate::editor::language::LANG;
 
 /// Use bitwise operators to build: | & !
 /// use check on the final object to check the built expression
@@ -509,7 +510,13 @@ impl KeymapSystem {
     pub fn clone_context_ref(&self) -> Arc<RwLock<KeymapContext>> {
         Arc::clone(&self.context)
     }
-    
+
+    fn description(&self, name: &str) -> String {
+        self.get_keymap(name)
+            .map(|km| LANG.get(&format!("{}.description", km.action.translation_key())))
+            .unwrap_or_default()
+    }
+
     pub fn register_keybind<K>(&mut self, action: K)
     where
         K: KeyAction,
@@ -961,14 +968,16 @@ impl KeymapSystem {
     }
 
     pub fn seq_edit(&mut self, ui: &mut Ui, name: &'static str) -> Response {
+        let hint = self.description(name);
         self.edit_row(ui, name, |ui, seqs, conflicts| {
-            ui.add(KeybindEdit::new(name, seqs).conflicts(conflicts))
+            ui.add(KeybindEdit::new(name, seqs).conflicts(conflicts).hint(hint))
         })
     }
 
     pub fn single_edit(&mut self, ui: &mut Ui, name: &'static str) -> Response {
+        let hint = self.description(name);
         self.edit_row(ui, name, |ui, seqs, conflicts| {
-            ui.add(KeybindEdit::new(name, seqs).single().conflicts(conflicts))
+            ui.add(KeybindEdit::new(name, seqs).single().conflicts(conflicts).hint(hint))
         })
     }
 

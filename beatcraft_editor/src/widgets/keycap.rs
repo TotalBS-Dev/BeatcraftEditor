@@ -79,14 +79,13 @@ impl Widget for KeycapSeq {
 }
 
 /// Shared layout for both rows.
-fn joined(
-    ui: &mut Ui,
-    items: Vec<impl Widget>,
-    separator: Option<&str>,
-    spacing: f32,
-) -> Response {
+fn joined(ui: &mut Ui, mut items: Vec<impl Widget>, separator: Option<&str>, spacing: f32) -> Response {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = spacing;
+        // `horizontal` inherits right-to-left from its parent.
+        if ui.layout().prefer_right_to_left() {
+            items.reverse();
+        }
         for (i, item) in items.into_iter().enumerate() {
             if i > 0 && let Some(separator) = separator {
                 ui.weak(separator);

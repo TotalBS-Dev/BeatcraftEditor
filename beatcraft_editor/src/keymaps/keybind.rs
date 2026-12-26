@@ -1,5 +1,6 @@
 use std::fmt::Formatter;
 use keybinds::KeySeq;
+use beatcraft_editor_proc::when;
 use crate::editor::AppState;
 use crate::keymaps::{ContextCondition, KeymapSystem};
 
@@ -108,4 +109,26 @@ macro_rules! keys {
 }
 pub(crate) use keys;
 use crate::editor::status::StatusDetail;
+
+
+impl NamedKey for () {
+    fn name(&self) -> &'static str {
+        ""
+    }
+    fn translation_key(&self) -> &'static str {
+        ""
+    }
+}
+
+impl KeyAction for () {
+    fn is_hidden(&self) -> bool {
+        true
+    }
+    fn default_keys(&self) -> Vec<KeySeq> {
+        vec![]
+    }
+    fn condition(&self) -> ContextCondition {
+        when![a & !a] // can never fire
+    }
+}
 

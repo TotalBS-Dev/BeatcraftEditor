@@ -30,6 +30,7 @@ eframe = {
     ]
 }
 egui = { version = "0.38.1", features = ["serde"] }
+egui-winit = { version = "0.38.1", features = ["links"] }
 egui_extras = { version = "0.38.1", features = ["all_loaders"] }
 image = "0.25.10"
 wgpu = { version = "30.0", features = ["naga-ir", "glsl", "trace"] }

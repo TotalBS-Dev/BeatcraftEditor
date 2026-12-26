@@ -13,11 +13,14 @@ use egui::{Context, RawInput, Ui};
 use parking_lot::RwLock;
 use crate::beatmap::AudioDownloadData;
 use crate::data::config::{load_app_data, RecentProject, AppData, KeymapData, save_app_data, AppDataError};
+use crate::data::DB_MAIN;
 use crate::editor::fonts::UiFont;
 use crate::editor::language::LANG;
 use crate::editor::scene::Scene;
 use crate::editor::status::Status;
 use crate::keymaps::{KeymapContext, KeymapSystem};
+use crate::scenes::settings::keybinds::KeybindSettingsLayout;
+use crate::widgets::link_prompt::LinkPrompt;
 
 #[derive(Default)]
 pub struct DebugState {
@@ -37,7 +40,10 @@ pub struct AppState {
     pub beatsaver_api: RwLock<BeatSaverAPI>,
     pub audio_download_data: RwLock<AudioDownloadData>,
     pub keymaps_context: Arc<RwLock<KeymapContext>>,
+    pub keybind_settings_layout: KeybindSettingsLayout,
+    pub menu_backdrop: RwLock<bool>,
 
+    pending_link: RwLock<Option<String>>,
     font: RwLock<UiFont>,
     pub config_extras: Option<serde_json::Map<String, serde_json::Value>>,
 }
@@ -52,6 +58,7 @@ impl AppState {
         config_extras: Option<serde_json::Map<String, serde_json::Value>>,
         keymaps_context: Arc<RwLock<KeymapContext>>,
         font: UiFont,
+        menu_backdrop: bool,
     ) -> Self {
         Self {
             debug: Default::default(),
@@ -63,6 +70,9 @@ impl AppState {
             beatsaver_api: RwLock::new(beatsaver_api),
             audio_download_data: RwLock::new(audio_download_data),
             keymaps_context,
+            keybind_settings_layout: KeybindSettingsLayout::new(),
+            menu_backdrop: RwLock::new(menu_backdrop),
+            pending_link: Default::default(),
             font: RwLock::new(font),
             config_extras
         }
@@ -75,6 +85,10 @@ impl AppState {
     pub fn set_font(&self, ctx: &Context, font: UiFont) {
         fonts::set_ui_font(ctx, font);
         *self.font.write() = font;
+    }
+
+    pub fn open_link(&self, url: impl Into<String>) {
+        *self.pending_link.write() = Some(url.into());
     }
 
 }
@@ -114,10 +128,12 @@ impl App {
                 app_data.catch_all,
                 keymaps_context,
                 font,
+                app_data.menu_backdrop,
             )),
             keymaps,
         };
 
+        s.state.set_font(&cc.egui_ctx, font);
         let _ = s.save_config();
 
         s
@@ -145,6 +161,7 @@ impl App {
             selected_audio_download_backend: audio_backend,
             beatsaver_api: self.state.beatsaver_api.read().clone(),
             font: *self.state.font.read(),
+            menu_backdrop: *self.state.menu_backdrop.read(),
             catch_all: self.state.config_extras.clone(),
         };
 
@@ -195,7 +212,7 @@ impl eframe::App for App {
 
         {
             let scene = *self.state.scene.read();
-            scene.draw(ui, frame, Arc::clone(&self.state));
+            scene.draw(ui, frame, Arc::clone(&self.state), &mut self.keymaps);
 
             self.state.status.write().draw(ui, &self.state);
             let show_debug_info = self.state.debug.read().show_info;
@@ -204,11 +221,20 @@ impl eframe::App for App {
                 draw_debug(ui.ctx(), &self.state);
             }
         }
+        
+        ui.add(LinkPrompt::new(&mut self.state.pending_link.write()));
 
         self.keymaps.check_keys(&self.state);
 
         ui.ctx().request_repaint();
     }
+
+    fn on_exit(&mut self) {
+        if let Err(err) = self.save_config() {
+            tracing::error!(target: DB_MAIN, ?err, "Failed to save config");
+        }
+    }
+
     fn raw_input_hook(&mut self, ctx: &Context, raw_input: &mut RawInput) {
         self.keymaps.poll_events(ctx, raw_input);
     }

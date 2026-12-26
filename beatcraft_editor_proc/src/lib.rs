@@ -1,7 +1,7 @@
 use proc_macro2::{Delimiter, Ident, TokenStream, TokenTree};
 use quote::{quote, ToTokens, TokenStreamExt};
 use syn::parse::{Parse, ParseStream};
-use syn::{parse_macro_input, parse_quote, LitStr, parenthesized, Attribute};
+use syn::{parse_macro_input, parse_quote, LitStr, parenthesized, Attribute, Token, LitInt};
 
 struct When {
     ts: TokenStream,
@@ -54,11 +54,46 @@ pub fn when(ts: proc_macro::TokenStream) -> proc_macro::TokenStream {
 
     w.ts.into()
 }
+mod kw {
+    syn::custom_keyword!(settings);
+    syn::custom_keyword!(single);
+}
+
+struct Settings {
+    section: LitStr,
+    group: LitStr,
+    order: LitInt,
+    single: bool,
+}
+
+impl Parse for Settings {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        input.parse::<kw::settings>()?;
+        let par;
+        parenthesized!(par in input);
+        let section = par.parse()?;
+        par.parse::<Token![,]>()?;
+        let group = par.parse()?;
+        par.parse::<Token![,]>()?;
+        let order = par.parse()?;
+
+        let mut single = false;
+        if par.peek(Token![,]) {
+            par.parse::<Token![,]>()?;
+            if par.peek(kw::single) {
+                par.parse::<kw::single>()?;
+                single = true;
+            }
+        }
+        Ok(Self { section, group, order, single })
+    }
+}
 
 struct Key {
     attrs: Vec<Attribute>,
     struct_name: Ident,
     name: LitStr,
+    settings: Option<Settings>,
 }
 
 impl Parse for Key {
@@ -68,8 +103,13 @@ impl Parse for Key {
         let par;
         parenthesized!(par in input);
         let name = par.parse()?;
+        let settings = if input.peek(kw::settings) {
+            Some(input.parse()?)
+        } else {
+            None
+        };
 
-        Ok(Key { attrs, struct_name, name })
+        Ok(Key { attrs, struct_name, name, settings })
     }
 }
 
@@ -78,7 +118,24 @@ impl ToTokens for Key {
         let attrs = &self.attrs;
         let st = &self.struct_name;
         let name = self.name.value();
-        let fluent_name = format!("key-{}", self.name.value());
+        let fluent_name = format!("key-{name}");
+
+        let settings = self.settings.as_ref().map(|Settings { section, group, order, single }| {
+            quote! {
+                impl crate::scenes::settings::keybinds::SettingsEntry for #st {
+                    const SECTION: &'static str = #section;
+                    const GROUP: &'static str = #group;
+                    const ORDER: u32 = #order;
+                    const SINGLE: bool = #single;
+                }
+                ::inventory::submit! {
+                    crate::scenes::settings::keybinds::ModifiableKeybind {
+                        register: |layout| layout.register(#st),
+                    }
+                }
+            }
+        });
+
         tokens.append_all(quote! {
             #(#attrs)*
             pub struct #st;
@@ -95,6 +152,7 @@ impl ToTokens for Key {
                     register: |system| system.register_keybind(#st),
                 }
             }
+            #settings
         })
     }
 }
@@ -102,6 +160,7 @@ impl ToTokens for Key {
 /// Usage:
 /// ```ignore
 /// new_key! { MyKey("name") }
+/// new_key! { MyKey2("name") settings("section", "group", 0) }
 /// ```
 #[proc_macro]
 pub fn new_key(ts: proc_macro::TokenStream) -> proc_macro::TokenStream {

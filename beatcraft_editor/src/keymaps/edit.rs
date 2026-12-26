@@ -40,6 +40,7 @@ struct Chip<'a> {
     inputs: &'a [KeyInput],
     recording: bool,
     conflicts: &'a [String],
+    hint: &'a str,
 }
 
 impl Widget for Chip<'_> {
@@ -68,11 +69,12 @@ impl Widget for Chip<'_> {
             .on_hover_cursor(egui::CursorIcon::PointingHand);
 
         if !self.conflicts.is_empty() {
-            response.on_hover_text(format!("Conflicts with: {}", self.conflicts.join(", ")))
+            let conflicts = self.conflicts.join(", ");
+            response.on_hover_text(format!("{}\n\nConflicts with: {conflicts}", self.hint))
         } else if !self.recording {
             response.on_hover_text("Click to rebind, right-click to remove")
         } else {
-            response
+            response.on_hover_text(self.hint)
         }
     }
 }
@@ -89,6 +91,7 @@ pub struct KeybindEdit<'a> {
     conflicts: Vec<Vec<String>>,
     single: bool,
     idle: f64,
+    hint: String,
 }
 
 impl<'a> KeybindEdit<'a> {
@@ -99,6 +102,7 @@ impl<'a> KeybindEdit<'a> {
             conflicts: Vec::new(),
             single: false,
             idle: 0.9,
+            hint: String::new(),
         }
     }
 
@@ -117,11 +121,16 @@ impl<'a> KeybindEdit<'a> {
         self.idle = seconds;
         self
     }
+
+    pub fn hint(mut self, hint: String) -> Self {
+        self.hint = hint;
+        self
+    }
 }
 
 impl Widget for KeybindEdit<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
-        let Self { id, seqs, conflicts, single, idle } = self;
+        let Self { id, seqs, conflicts, single, idle, hint } = self;
         let id = id.with(single);
         let ctx = ui.ctx().clone();
         let mut rec: Recording = ctx.data(|d| d.get_temp(id)).unwrap_or_default();
@@ -188,22 +197,26 @@ impl Widget for KeybindEdit<'_> {
                     }
                     let recording = rec.target == Some(i);
                     ui.horizontal(|ui| {
-                        let chip = ui.add(Chip {
-                            inputs: if recording { &rec.buf } else { seq.as_slice() },
-                            recording,
-                            conflicts: conflicts.get(i).map_or(&[], Vec::as_slice),
-                        });
-                        if recording {
-                            area = Some(chip.rect);
-                            return;
-                        }
-                        if chip.clicked() {
-                            start = Some(i);
-                        }
-                        if chip.secondary_clicked() {
-                            remove = Some(i);
-                        }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let layout = egui::Layout::right_to_left(egui::Align::Center);
+                        ui.with_layout(layout, |ui| {
+                            // Added first, so it sits at the far right.
+                            let chip = ui.add(Chip {
+                                inputs: if recording { &rec.buf } else { seq.as_slice() },
+                                recording,
+                                conflicts: conflicts.get(i).map_or(&[], Vec::as_slice),
+                                hint: &hint,
+                            });
+                            if recording {
+                                area = Some(chip.rect);
+                                return;
+                            }
+                            if chip.clicked() {
+                                start = Some(i);
+                            }
+                            if chip.secondary_clicked() {
+                                remove = Some(i);
+                            }
+                            // Added second, so it's left of the keycaps.
                             let color = ui.visuals().error_fg_color;
                             let cross = RichText::new("\u{D7}").size(11.0).color(color);
                             let button = Button::new(cross).small().frame(false);
@@ -215,8 +228,12 @@ impl Widget for KeybindEdit<'_> {
                 }
 
                 if rec.target == Some(seqs.len()) {
-                    let chip = ui.add(Chip { inputs: &rec.buf, recording: true, conflicts: &[] });
-                    area = Some(chip.rect);
+                    ui.horizontal(|ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let chip = ui.add(Chip { inputs: &rec.buf, recording: true, conflicts: &[], hint: &hint });
+                            area = Some(chip.rect);
+                        });
+                    });
                 } else {
                     let label = if seqs.is_empty() { "Unbound  \u{FF0B}" } else { "\u{FF0B}" };
                     let button = Button::new(RichText::new(label).size(12.0))

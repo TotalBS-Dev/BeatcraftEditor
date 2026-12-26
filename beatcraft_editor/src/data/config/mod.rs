@@ -135,6 +135,7 @@ pub struct AppData {
 
     pub beatsaver_api: BeatSaverAPI,
     pub font: UiFont,
+    pub menu_backdrop: bool,
 
     #[serde(flatten)]
     pub catch_all: Option<serde_json::Map<String, Value>>,
@@ -151,6 +152,7 @@ impl Default for AppData {
             selected_audio_download_backend: Default::default(),
             beatsaver_api: Default::default(),
             font: UiFont::Monocraft,
+            menu_backdrop: true,
             catch_all: None,
         }
     }

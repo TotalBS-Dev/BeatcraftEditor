@@ -26,6 +26,7 @@ lightshow-editor = { lightshow } { editor }
 
 open = Open
 close = Close
+cancel = Cancel
 
 
 ## Menu bar
@@ -36,6 +37,8 @@ label-menubar-git = Git
 label-menubar-help = Help
 
 ## Menu bar - File --------------------------------
+menu-file-menu = Menu
+## ----------------------
 menu-file-new = New
 menu-file-open = Open{"\u2026"}
 menu-file-recents = Recent Projects
@@ -63,7 +66,7 @@ menu-edit-bookmarks = Bookmarks
 
 ## Menu bar - View --------------------------------
 menu-view-tool-windows = Tool Windows
-menu-view-appearence = Appearence
+menu-view-appearance = Appearance
 ## ----------------------
 menu-view-vertices = Show Vertices
 menu-view-wireframe = Show Wireframe
@@ -78,7 +81,7 @@ menu-git-push = Push
 menu-git-update = Update Project
 menu-git-pull = Pull
 ## ----------------------
-menu-git-mergs = Merge{"\u2026"}
+menu-git-merge = Merge{"\u2026"}
 menu-git-rebase = Rebase{"\u2026"}
 ## ----------------------
 menu-git-branches = Branches{"\u2026"}
@@ -94,23 +97,27 @@ menu-git-github = GitHub
 menu-help-help = Help
 menu-help-getting-started = Getting Started
 ## ----------------------
-menu-submit-bug-report = Submit a Bug Report
+menu-help-submit-bug-report = Submit a Bug Report
 ## ----------------------
 menu-help-about = About
 
 ## Main menu
 main-menu-recent-projects = Recent Projects
     .none = No Recent Projects
+main-menu-backdrop = Animated background
 
-
+## Open links
+link-prompt-title = Open this link in the browser?
+link-prompt-copy = Copy link
 
 
 ## Keybinds
-keygroup-global = Global
+keygroup-general = Global
     .general = General
     .camera = Camera
+    .visuals = Visuals
 keygroup-mesh = Mesh Editing
-    .view = View
+    .visuals = Visuals
     .parts = Parts & Components
     .geometry = Geometry
 keygroup-beatmap = Beatmap Editing
@@ -122,7 +129,7 @@ keygroup-beatmap = Beatmap Editing
     .cut-direction = Cut direction
 keygroup-debug = Debug
     .general = General
-    .render = Visuals
+    .visuals = Visuals
 
 key-save = Save
     .description = Saves the current project
@@ -140,6 +147,8 @@ key-delete = Delete
     .description = Deletes anything that is selected
 key-deselect = Deselect
     .description = Deselect the current selection
+key-select-all = Select All
+    .description = Selects all elements
 
 key-camera-fly-forward = Fly forward
     .description = Moves the camera forwards
@@ -227,7 +236,7 @@ key-beatmap-set-cut-dir-dl = Select down down-left cut direction
     .description = Sets the note cut direction to down down-left
 key-beatmap-set-cut-dir-d = Select down cut direction
     .description = Sets the note cut direction to down
-key-beatmap-set-cut-dir-dr = Select down-riht cut direction
+key-beatmap-set-cut-dir-dr = Select down-right cut direction
     .description = Sets the note cut direction to down-riht
 
 key-debug-reload-graphics = Reload graphics

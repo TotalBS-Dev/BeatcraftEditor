@@ -1,11 +1,27 @@
 use std::sync::Arc;
 use egui::{Context, FontData, FontDefinitions, FontFamily, TextStyle};
 use serde::{Deserialize, Serialize};
+use crate::editor::language::LANG;
+use crate::widgets::enum_selector::{EnumSelect, OptionContent};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum UiFont {
     Monocraft,
     SourceCodePro,
+}
+
+impl EnumSelect for UiFont {
+    const VARIANTS: &'static [Self] = &[
+        Self::Monocraft,
+        Self::SourceCodePro,
+    ];
+
+    fn content(self) -> OptionContent {
+        OptionContent::Text(match self {
+            Self::Monocraft => "Monocraft".to_string(),
+            Self::SourceCodePro => "SourceCodePro".to_string(),
+        })
+    }
 }
 
 impl UiFont {

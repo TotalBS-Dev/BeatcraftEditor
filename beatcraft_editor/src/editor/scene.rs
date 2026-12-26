@@ -2,12 +2,15 @@ use std::sync::Arc;
 use eframe::Frame;
 use egui::Ui;
 use crate::editor::AppState;
+use crate::keymaps::KeymapSystem;
 use crate::scenes;
 
 #[derive(Debug, Copy, Clone, PartialEq)]
 pub enum SettingsScene {
     Keybinds,
     Language,
+
+    About,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq)]
@@ -39,7 +42,7 @@ pub enum Scene {
 }
 
 impl Scene {
-    pub fn draw(&self, ui: &mut Ui, frame: &mut Frame, state: Arc<AppState>) {
+    pub fn draw(&self, ui: &mut Ui, frame: &mut Frame, state: Arc<AppState>, keymaps: &mut KeymapSystem) {
         match self {
             Self::Menu => {
                 state.push_key_ctx("main-menu");
@@ -85,16 +88,7 @@ impl Scene {
             }
             Self::Settings(s) => {
                 state.push_key_ctx("settings");
-                match s {
-                    SettingsScene::Keybinds => {
-                        state.push_key_ctx("keybinds");
-                        scenes::settings::keybinds::draw(ui, frame, state)
-                    }
-                    SettingsScene::Language => {
-                        state.push_key_ctx("language");
-                        scenes::settings::language::draw(ui, frame, state)
-                    }
-                }
+                scenes::settings::draw(*s, ui, frame, state, keymaps)
             }
         }
     }
