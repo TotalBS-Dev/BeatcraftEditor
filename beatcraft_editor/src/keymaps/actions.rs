@@ -1,9 +1,8 @@
 use keybinds::KeySeq;
 use beatcraft_editor_proc::new_key;
 use crate::editor::App;
-use crate::keymaps::keybind::{keys, KeyAction};
+use crate::keymaps::keybind::{keys, KeyAction, KeyRegistration};
 use crate::keymaps::KeymapSystem;
-
 
 
 impl App {
@@ -11,47 +10,9 @@ impl App {
     pub fn init_keymap_system() -> KeymapSystem {
         let mut system = KeymapSystem::default();
 
-        macro_rules! register {
-            ( $($key:path),*$(,)? ) => {
-                $(system.register_keybind($key);)*
-            };
+        for key in inventory::iter::<KeyRegistration> {
+            (key.register)(&mut system);
         }
-
-        register![
-            Save,
-            Undo, Redo,
-            Cut, Copy, Paste,
-            Delete, Deselect,
-
-
-            camera::fly::Forward, camera::fly::Backward, camera::fly::Left,
-            camera::fly::Right, camera::fly::Up, camera::fly::Down,
-
-
-            toggle::RenderStyle, toggle::Grid,
-            toggle::Vertices, toggle::Wireframe,
-
-
-            mesh::CycleBackward, mesh::CycleForward, mesh::ToggleEditComponent,
-            mesh::ToggleAssemblyView, mesh::AddRemoveTriangles, mesh::FlipTriangles,
-
-
-            beatmap::TogglePlayback, beatmap::RotateGridLeft,
-            beatmap::RotateGridRight, beatmap::PlaceObject,
-
-            beatmap::tool::Note, beatmap::tool::Bomb, beatmap::tool::Obstacle,
-            beatmap::tool::Chain, beatmap::tool::Arc, beatmap::tool::Text,
-
-            beatmap::set::note_type::Left, beatmap::set::note_type::Right,
-            beatmap::set::color::Default, beatmap::set::color::Rgba, beatmap::set::color::Gradient,
-
-            beatmap::set::cut_dir::UpLeft,   beatmap::set::cut_dir::Up,   beatmap::set::cut_dir::UpRight,
-            beatmap::set::cut_dir::Left,     beatmap::set::cut_dir::Dot,  beatmap::set::cut_dir::Right,
-            beatmap::set::cut_dir::DownLeft, beatmap::set::cut_dir::Down, beatmap::set::cut_dir::DownRight,
-
-
-            debug::ReloadGraphics, debug::ToggleDebugInfo,
-        ];
 
         system
     }

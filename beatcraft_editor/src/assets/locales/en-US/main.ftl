@@ -9,10 +9,91 @@ chain-note = Chain note
 arc = Arc
 obstacle-text = Wall text
 
-## labels for groups and stuff
-label-menubar-menu = Menu
-label-menubar-settings = Settings{"\u2026"}
+editors = Editors
 
+environment-editor = Environment Editor
+beatmap-editor = Beatmap Editor
+note-editor = Note Editor
+saber-editor = Saber Editor
+lightshow-editor = Lightshow Editor
+
+open = Open
+close = Close
+
+
+## Menu bar
+label-menubar-file = File
+label-menubar-edit = Edit
+label-menubar-view = View
+label-menubar-git = Git
+label-menubar-help = Help
+
+## Menu bar - File --------------------------------
+menu-file-new = New
+menu-file-open = Open{"\u2026"}
+menu-file-recents = Recent Projects
+menu-file-close-project = Close Project
+## ----------------------
+menu-file-settings = Settings{"\u2026"}
+menu-file-save-all = Save All
+## ----------------------
+menu-file-export = Export
+## ----------------------
+menu-file-exit = Exit
+
+## Menu bar - Edit --------------------------------
+menu-edit-undo = Undo
+menu-edit-redo = Redo
+## ----------------------
+menu-edit-copy = Copy
+menu-edit-cut = Cut
+menu-edit-paste = Paste
+menu-edit-delete = Delete
+menu-edit-select-all = Select All
+## ----------------------
+menu-edit-templates = Templates
+menu-edit-bookmarks = Bookmarks
+
+## Menu bar - View --------------------------------
+menu-view-tool-windows = Tool Windows
+menu-view-appearence = Appearence
+## ----------------------
+menu-view-vertices = Show Vertices
+menu-view-wireframe = Show Wireframe
+menu-view-grid = Show Grid
+menu-view-render-style = Render Style
+## ----------------------
+menu-view-font = Font
+
+## Menu bar - Git ---------------------------------
+menu-git-commit = Commit
+menu-git-push = Push
+menu-git-update = Update Project
+menu-git-pull = Pull
+## ----------------------
+menu-git-mergs = Merge{"\u2026"}
+menu-git-rebase = Rebase{"\u2026"}
+## ----------------------
+menu-git-branches = Branches{"\u2026"}
+menu-git-new-branch = New Branch{"\u2026"}
+menu-git-new-tag = New Tag{"\u2026"}
+menu-git-reset-head = Reset HEAD{"\u2026"}
+## ----------------------
+menu-git-show-log = Show Git Log
+## ----------------------
+menu-git-github = GitHub
+
+## Menu bar - Help --------------------------------
+menu-help-help = Help
+menu-help-getting-started = Getting Started
+## ----------------------
+menu-submit-bug-report = Submit a Bug Report
+## ----------------------
+menu-help-about = About
+
+## Main menu
+main-menu-recent-projects = Recent Projects
+    .none = No Recent Projects
 
 
 

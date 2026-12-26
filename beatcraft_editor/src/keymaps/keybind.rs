@@ -1,7 +1,7 @@
 use std::fmt::Formatter;
 use keybinds::KeySeq;
 use crate::editor::AppState;
-use crate::keymaps::ContextCondition;
+use crate::keymaps::{ContextCondition, KeymapSystem};
 
 pub trait NamedKey: 'static {
     /// The key's ID.
@@ -59,6 +59,12 @@ pub trait KeyAction: NamedKey {
     }
 
 }
+
+pub struct KeyRegistration {
+    pub register: fn(&mut KeymapSystem),
+}
+
+inventory::collect!(KeyRegistration);
 
 impl std::fmt::Debug for Box<dyn KeyAction> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {

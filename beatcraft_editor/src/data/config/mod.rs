@@ -3,9 +3,9 @@ use std::fs;
 use std::path::PathBuf;
 use beatsaver_api::BeatSaverAPI;
 use chrono::{DateTime, Utc};
-use keybinds::KeySeq;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use crate::editor::fonts::UiFont;
 
 #[derive(thiserror::Error, Debug)]
 pub enum AppDataError {
@@ -100,7 +100,7 @@ pub enum ProjectKind {
     Lightshow,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecentProject {
     pub modified: DateTime<Utc>,
     pub path: PathBuf,
@@ -118,9 +118,10 @@ pub struct AppData {
     pub selected_audio_download_backend: AudioDownloaderBackend,
 
     pub beatsaver_api: BeatSaverAPI,
+    pub font: UiFont,
 
     #[serde(flatten)]
-    catch_all: Option<serde_json::Map<String, Value>>,
+    pub catch_all: Option<serde_json::Map<String, Value>>,
 }
 
 impl Default for AppData {
@@ -133,6 +134,7 @@ impl Default for AppData {
             audio_download_backend_data: Default::default(),
             selected_audio_download_backend: Default::default(),
             beatsaver_api: Default::default(),
+            font: UiFont::Monocraft,
             catch_all: None,
         }
     }

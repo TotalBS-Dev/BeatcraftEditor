@@ -12,6 +12,7 @@ pub mod keymaps;
 pub mod render;
 pub mod widgets;
 pub mod scenes;
+pub mod beatmap;
 
 #[derive(clap::Parser)]
 #[command(name = "Beatcraft Editor", version)]

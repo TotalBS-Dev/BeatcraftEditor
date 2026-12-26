@@ -68,8 +68,6 @@ impl Widget for ImageCard<'_> {
         let (rect, response) = ui.allocate_exact_size(size, Sense::click());
         let hovered = response.hovered();
 
-        // 0.0 -> 1.0 while hovered, back to 0.0 when not. egui requests
-        // repaints for us while the animation is in flight.
         let t = ui.ctx().animate_bool_with_time(
             response.id.with("image_card_anim"),
             hovered,
@@ -81,7 +79,6 @@ impl Widget for ImageCard<'_> {
             return response;
         }
 
-        // Scale about the center of the card.
         let translation = rect.center().to_vec2() * (1.0 - scale);
         let visuals = *ui.style().interact(&response);
 

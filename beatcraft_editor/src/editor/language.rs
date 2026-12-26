@@ -40,6 +40,15 @@ impl Language {
         let args = HashMap::from(args);
         LOCALES.lookup_with_args(&*id, key, &args)
     }
+    
+    pub fn get_locale(&self) -> String {
+        let id = self.current.read();
+        id.to_string()
+    }
+    
+    pub fn set_locale(&self, locale: LanguageIdentifier) {
+        *self.current.write() = locale;
+    }
 
 }
 

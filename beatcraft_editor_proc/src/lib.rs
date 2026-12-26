@@ -90,6 +90,11 @@ impl ToTokens for Key {
                     #fluent_name
                 }
             }
+            ::inventory::submit! {
+                crate::keymaps::keybind::KeyRegistration {
+                    register: |system| system.register_keybind(#st),
+                }
+            }
         })
     }
 }

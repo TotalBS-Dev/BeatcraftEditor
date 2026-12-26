@@ -11,8 +11,9 @@ use std::collections::{HashMap, HashSet};
 use std::collections::hash_map::Entry;
 use std::fmt::{Debug, Display, Formatter};
 use std::hash::Hash;
-use std::ops::{BitAnd, BitOr, Not};
+use std::ops::{BitAnd, BitOr, Deref, DerefMut, Not};
 use std::rc::Rc;
+use std::sync::Arc;
 use crate::editor::AppState;
 use crate::data::DB_KEYMAP;
 use crate::keymaps::keybind::KeyAction;
@@ -414,9 +415,25 @@ fn recording_id() -> Id {
     Id::unique("keymap::recording")
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct KeymapContext(Vec<&'static str>);
+
+impl Deref for KeymapContext {
+    type Target = Vec<&'static str>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for KeymapContext {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
 #[derive(Debug)]
 pub struct KeymapSystem {
-    context: Rc<RwLock<Vec<&'static str>>>,
+    context: Arc<RwLock<KeymapContext>>,
     keymaps: HashMap<TypeId, Keymap>,
     /// Groups of contexts that can never be active together (used by conflict checks).
     exclusive: Vec<Vec<&'static str>>,
@@ -489,6 +506,10 @@ impl KeymapSystem {
         Self::default()
     }
 
+    pub fn clone_context_ref(&self) -> Arc<RwLock<KeymapContext>> {
+        Arc::clone(&self.context)
+    }
+    
     pub fn register_keybind<K>(&mut self, action: K)
     where
         K: KeyAction,
