@@ -11786,7 +11786,7 @@ insights.
 
 Used by:
 
-- [tracks_rs 0.2.0](https://crates.io/crates/tracks_rs)
+- [tracks_rs 0.2.0](https://github.com/bsq-ports/tracks-rs)
 
 ~~~~text
                     GNU GENERAL PUBLIC LICENSE
@@ -14197,10 +14197,10 @@ SOFTWARE.
 
 Used by:
 
-- [beatsaver-api 0.1.0](https://crates.io/crates/beatsaver-api)
+- [beatsaver-api 0.1.0](https://github.com/TotalBS-Dev/BsDataUtils)
 - [bs-mapping-data 0.1.0](https://github.com/TotalBS-Dev/BsDataUtils)
-- [schema-gen 0.1.0](https://crates.io/crates/schema-gen)
-- [schema-gen-proc 0.1.0](https://crates.io/crates/schema-gen-proc)
+- [schema-gen 0.1.0](https://github.com/TotalBS-Dev/BsDataUtils)
+- [schema-gen-proc 0.1.0](https://github.com/TotalBS-Dev/BsDataUtils)
 - [block2 0.5.1](https://github.com/madsmtm/objc2)
 - [block2 0.6.2](https://github.com/madsmtm/objc2)
 - [dispatch 0.2.0](http://github.com/SSheldon/rust-dispatch)
