@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use crate::data::DB_MAIN;
 use crate::editor::fonts::UiFont;
+use crate::editor::language::Language;
 
 #[derive(thiserror::Error, Debug)]
 pub enum AppDataError {
@@ -129,7 +130,7 @@ pub struct AppData {
     pub recent_projects: Vec<RecentProject>,
     pub audio_volume: f32,
     pub keymaps: KeymapData,
-    pub locale: String,
+    pub locale: Language,
     pub audio_download_backend_data: AudioDownloaderBackendData,
     pub selected_audio_download_backend: AudioDownloaderBackend,
 
@@ -147,7 +148,7 @@ impl Default for AppData {
             recent_projects: Vec::new(),
             audio_volume: 0.5,
             keymaps: Default::default(),
-            locale: "en-US".to_string(),
+            locale: Language::EnUS,
             audio_download_backend_data: Default::default(),
             selected_audio_download_backend: Default::default(),
             beatsaver_api: Default::default(),
