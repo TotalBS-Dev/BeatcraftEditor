@@ -115,6 +115,13 @@ settings-keybinds = { keybinds }
 settings-language = Language
 settings-about = About
 
+
+## Notifications
+notification-screenshot = Took screenshot
+notification-screenshot-save = Save screenshot
+notification-screenshot-copy = Copy to clipboard
+
+
 ## Keybinds
 keybinds = Keybinds
 
@@ -158,6 +165,8 @@ key-deselect = Deselect
     .description = Deselect the current selection
 key-select-all = Select All
     .description = Selects all elements
+key-screenshot = Screenshot
+    .description = Capture the window as an image
 
 key-camera-fly-forward = Fly forward
     .description = Moves the camera forwards

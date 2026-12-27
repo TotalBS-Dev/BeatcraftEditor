@@ -35,14 +35,6 @@ pub trait KeyAction: NamedKey {
 
     /// When the key is first pressed.
     fn on_press(&self, mods: keybinds::Mods, app_state: &AppState) {
-        let mut status = app_state.status.write();
-        status.set_status(StatusDetail {
-            title: None,
-            display_time: 2.0,
-            status_title: "Key pressed!".to_string(),
-            status_message: format!("{:?}", std::any::TypeId::of::<Self>()),
-        });
-
         let _ = (mods, app_state);
     }
     /// When the key is first pressed, or when the OS fires a repeat press.

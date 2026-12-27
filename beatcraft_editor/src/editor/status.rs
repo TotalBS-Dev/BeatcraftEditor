@@ -1,9 +1,15 @@
-use egui::{Align, Align2, Area, Button, Frame, Id, Layout, Order, ScrollArea, Ui, ViewportCommand};
+use std::sync::Arc;
+use egui::{Align, Align2, Area, Button, ColorImage, Context, Frame, Id, ImageData, Layout, Order, ScrollArea, TextureHandle, TextureOptions, Ui, ViewportCommand};
 use std::time::Duration;
-use crate::editor::AppState;
+use chrono::{DateTime, Local};
+use egui::load::{SizedTexture};
+use crate::data::DB_LOGIC;
+use crate::editor::{copy_image_in_background, AppState};
+use crate::editor::language::LANG;
 
 /// Older notifications beyond this wait until there's room.
 const MAX_VISIBLE: usize = 5;
+const HEADER_HEIGHT: f32 = 30.0;
 
 /// Counts down using wall time, so it stays correct when egui isn't repainting.
 struct Countdown {
@@ -51,8 +57,29 @@ pub trait Notification: 'static {
     /// Should render the notification header whether the notification
     /// is collapsed or expanded.
     fn title(&self, notif_state: NotificationState, ui: &mut Ui, state: &AppState);
+
+    fn has_actions(&self) -> bool {
+        false
+    }
+    fn actions(&self, ui: &mut Ui, state: &AppState) {
+        let _ = (ui, state);
+    }
+
     /// Should render the notification body when expanded.
     fn display(&self, ui: &mut Ui, state: &AppState);
+
+    /// Get the ui height of the notification
+    fn height(&self, notif_state: NotificationState) -> f32 {
+        match notif_state {
+            NotificationState::Collapsed => 30.,
+            NotificationState::Expanded => 100.,
+        }
+    }
+    /// can the notification be expanded
+    /// if this returns false then you can ignore `notif_state` when overriding `height`
+    fn expandable(&self) -> bool {
+        true
+    }
 }
 
 pub struct NotificationContainer {
@@ -70,8 +97,9 @@ pub struct Status {
     sent_title: Option<String>,
     notifications: Vec<NotificationContainer>,
     next_id: u64,
-    /// (width, collapsed-height, expanded-height)
-    notification_size: (f32, f32, f32),
+    notification_width: f32,
+    /// Width shared by all cards, measured from their headers and actions.
+    card_width: f32,
 }
 
 impl Status {
@@ -83,7 +111,8 @@ impl Status {
             sent_title: None,
             notifications: Vec::new(),
             next_id: 0,
-            notification_size: (300., 30., 100.),
+            notification_width: 300.,
+            card_width: 0.,
         }
     }
 
@@ -120,7 +149,10 @@ impl Status {
             return;
         }
 
-        let (width, collapsed_height, expanded_height) = self.notification_size;
+        const CLOSE_WIDTH: f32 = 16.0;
+
+        let width = self.card_width.max(self.notification_width);
+        let mut widest = self.notification_width;
         let first = self.notifications.len().saturating_sub(MAX_VISIBLE);
         let visible = &mut self.notifications[first..];
 
@@ -128,37 +160,50 @@ impl Status {
             .anchor(Align2::RIGHT_BOTTOM, [-12.0, -12.0])
             .order(Order::Foreground)
             .show(ui.ctx(), |ui| {
-                // Oldest first, so the newest ends up at the bottom.
                 for n in visible {
+                    let expandable = n.notif.expandable();
+                    let expanded = n.state == NotificationState::Expanded;
+
                     let response = Frame::popup(ui.style())
                         .show(ui, |ui| {
                             ui.set_width(width);
+
+                            // Title row
                             ui.horizontal(|ui| {
-                                ui.set_min_height(collapsed_height);
-                                let expanded = n.state == NotificationState::Expanded;
+                                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                                 let arrow = if expanded { "\u{23F7}" } else { "\u{23F5}" };
-                                if ui.add(Button::new(arrow).frame(false)).clicked() {
+                                if expandable && ui.add(Button::new(arrow).frame(false)).clicked() {
                                     n.state = if expanded {
                                         NotificationState::Collapsed
                                     } else {
                                         NotificationState::Expanded
                                     };
                                 }
+                                n.notif.title(n.state, ui, state);
+
+                                let needed = ui.min_rect().width() + ui.spacing().item_spacing.x + CLOSE_WIDTH;
+                                widest = widest.max(needed);
+
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                     if ui.add(Button::new("\u{D7}").frame(false)).clicked() {
                                         n.time.remaining = 0.0;
                                     }
-                                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                        n.notif.title(n.state, ui, state);
-                                    });
                                 });
                             });
 
-                            if n.state == NotificationState::Expanded {
+                            if n.notif.has_actions() {
+                                let row = ui.horizontal(|ui| n.notif.actions(ui, state));
+                                widest = widest.max(row.response.rect.width());
+                            }
+
+                            if expanded || !expandable {
                                 ui.separator();
+                                let body_height = n.notif.height(n.state) - HEADER_HEIGHT;
                                 ScrollArea::vertical()
                                     .id_salt(n.id)
-                                    .max_height(expanded_height - collapsed_height)
+                                    .max_height(body_height)
+                                    .min_scrolled_height(body_height)
+                                    .auto_shrink([false, true])
                                     .show(ui, |ui| n.notif.display(ui, state));
                             }
                         })
@@ -168,6 +213,11 @@ impl Status {
                     n.time.tick(now, hovered);
                 }
             });
+
+        if widest != self.card_width {
+            self.card_width = widest;
+            ui.ctx().request_discard("notification width");
+        }
 
         self.notifications.retain(|n| !n.time.done());
 
@@ -219,4 +269,58 @@ impl Notification for StatusNotification {
         ui.label(&self.message);
     }
 }
+
+pub struct ScreenshotNotification {
+    time: DateTime<Local>,
+    image: Arc<ColorImage>,
+    texture: TextureHandle,
+}
+
+impl ScreenshotNotification {
+    pub fn new(ctx: &Context, image: Arc<ColorImage>) -> Self {
+        let time = Local::now();
+        let texture = ctx.load_texture(
+            format!("BeatcraftEditor-Screenshot-{}", time),
+            ImageData::Color(Arc::clone(&image)),
+            TextureOptions::LINEAR,
+        );
+        Self { time, image, texture }
+    }
+}
+
+impl Notification for ScreenshotNotification {
+    fn title(&self, _notif_state: NotificationState, ui: &mut Ui, _state: &AppState) {
+        ui.label(LANG.get("notification-screenshot"));
+    }
+
+    fn has_actions(&self) -> bool {
+        true
+    }
+
+    fn actions(&self, ui: &mut Ui, _state: &AppState) {
+        if ui.small_button(LANG.get("notification-screenshot-save")).clicked() {
+            tracing::debug!(target: DB_LOGIC, "Save screenshot to file");
+        }
+        if ui.small_button(LANG.get("notification-screenshot-copy")).clicked() {
+            copy_image_in_background(Arc::clone(&self.image));
+        }
+    }
+
+    fn display(&self, ui: &mut Ui, _state: &AppState) {
+        ui.vertical_centered(|ui| {
+            let source = SizedTexture::from_handle(&self.texture);
+            let size = egui::vec2(ui.available_width(), 160.0);
+            ui.add(egui::Image::new(source).max_size(size));
+        });
+    }
+
+    fn height(&self, _notif_state: NotificationState) -> f32 {
+        240.0
+    }
+
+    fn expandable(&self) -> bool {
+        false
+    }
+}
+
 

@@ -4,20 +4,22 @@ pub mod language;
 pub mod menubar;
 pub mod fonts;
 
+use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::mpsc::{channel, Receiver, Sender};
 use beatcraft_audiolib::{AudioSystem, NativeOpenAL};
 use beatsaver_api::BeatSaverAPI;
 use eframe::{CreationContext, Frame};
-use egui::{Context, RawInput, Ui};
+use egui::{Align2, ColorImage, Context, RawInput, Ui};
 use parking_lot::RwLock;
 use crate::beatmap::AudioDownloadData;
 use crate::data::config::{load_app_data, RecentProject, AppData, KeymapData, save_app_data, AppDataError};
-use crate::data::DB_MAIN;
+use crate::data::{DB_LOGIC, DB_MAIN};
 use crate::editor::fonts::UiFont;
 use crate::editor::language::LANG;
 use crate::editor::scene::Scene;
-use crate::editor::status::Status;
+use crate::editor::status::{ScreenshotNotification, Status};
 use crate::keymaps::{KeymapContext, KeymapSystem};
 use crate::scenes::settings::keybinds::KeybindSettingsLayout;
 use crate::widgets::link_prompt::LinkPrompt;
@@ -45,6 +47,7 @@ pub struct AppState {
 
     pending_link: RwLock<Option<String>>,
     font: RwLock<UiFont>,
+    pending_screenshot: RwLock<bool>,
     pub config_extras: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
@@ -74,6 +77,7 @@ impl AppState {
             menu_backdrop: RwLock::new(menu_backdrop),
             pending_link: Default::default(),
             font: RwLock::new(font),
+            pending_screenshot: RwLock::new(false),
             config_extras
         }
     }
@@ -91,11 +95,16 @@ impl AppState {
         *self.pending_link.write() = Some(url.into());
     }
 
+    pub fn take_screenshot(&self) {
+        *self.pending_screenshot.write() = true;
+    }
+
 }
 
 pub struct App {
     pub state: Arc<AppState>,
     pub keymaps: KeymapSystem,
+    screenshots: (Sender<Arc<ColorImage>>, Receiver<Arc<ColorImage>>)
 }
 
 
@@ -131,6 +140,7 @@ impl App {
                 app_data.menu_backdrop,
             )),
             keymaps,
+            screenshots: channel(),
         };
 
         s.state.set_font(&cc.egui_ctx, font);
@@ -208,6 +218,11 @@ impl eframe::App for App {
         self.keymaps.poll_held(ui.ctx());
         self.state.audio_system.write().update();
 
+        while let Ok(image) = self.screenshots.1.try_recv() {
+            let notification = ScreenshotNotification::new(ui.ctx(), image);
+            self.state.status.write().add_notification(notification, 8.0);
+        }
+
         self.draw_top_bar(ui, frame);
 
         {
@@ -224,7 +239,15 @@ impl eframe::App for App {
         
         ui.add(LinkPrompt::new(&mut self.state.pending_link.write()));
 
+
         self.keymaps.check_keys(&self.state);
+
+        if std::mem::take(&mut *self.state.pending_screenshot.write()) {
+            let sender = self.screenshots.0.clone();
+            ui.request_screenshot(move |image| {
+                let _ = sender.send(image);
+            });
+        }
 
         ui.ctx().request_repaint();
     }
@@ -243,23 +266,51 @@ impl eframe::App for App {
 fn draw_debug(ctx: &Context, state: &AppState) {
     let id = egui::Id::unique("debug_info");
     let dt = ctx.input(|i| i.unstable_dt);
-    // Smooth the frame time so the number is readable.
     let smoothed = ctx.data_mut(|d| {
         let average = d.get_temp_mut_or(id, dt);
         *average += (dt - *average) * 0.05;
         *average
     });
 
-    egui::Area::new(id)
-        .anchor(egui::Align2::RIGHT_TOP, [-8.0, 8.0])
-        .order(egui::Order::Foreground)
+    let home = egui::pos2(ctx.viewport_rect().right() - 8.0, 8.0);
+    let reset_id = id.with("reset");
+    let reset = ctx.data_mut(|d| d.remove_temp::<bool>(reset_id)).unwrap_or(false);
+
+    let mut area = egui::Area::new(id)
+        .default_pos(home)
+        .pivot(Align2::RIGHT_TOP)
+        .movable(true)
+        .order(egui::Order::Foreground);
+    if reset {
+        area = area.current_pos(home);
+    }
+    area
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
-                // Don't wrap inside the auto-sized area.
+                ui.set_min_width(200.);
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
 
                 let text = format!("{:.0} FPS ({:.1} ms)", 1.0 / smoothed, smoothed * 1000.0);
-                ui.monospace(text);
+                ui.horizontal(|ui| {
+                    ui.monospace(text);
+                    let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(14.0), egui::Sense::click());
+                    let color = if response.hovered() {
+                        ui.visuals().strong_text_color()
+                    } else {
+                        ui.visuals().weak_text_color()
+                    };
+                    egui::Image::new(egui::include_image!("../assets/textures/svg/reset_position.svg"))
+                        .tint(color)
+                        .paint_at(ui, rect);
+
+                    if response
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text("Reset position")
+                        .clicked()
+                    {
+                        ui.data_mut(|d| d.insert_temp(reset_id, true));
+                    }
+                });
 
                 let contexts = state.keymaps_context.read();
                 egui::CollapsingHeader::new(format!("Keymap Contexts ({})", contexts.len()))
@@ -272,4 +323,31 @@ fn draw_debug(ctx: &Context, state: &AppState) {
                     });
             });
         });
+}
+
+fn copy_image_in_background(image: Arc<ColorImage>) {
+    std::thread::spawn(move || {
+        let [width, height] = image.resolution();
+        let data = arboard::ImageData {
+            width,
+            height,
+            bytes: Cow::Borrowed(image.as_raw()),
+        };
+
+        let result = arboard::Clipboard::new().and_then(|mut clipboard| {
+            let set = clipboard.set();
+            // On Linux the copying app serves the data, so keep this thread
+            // alive until something else replaces the clipboard.
+            #[cfg(target_os = "linux")]
+            let set = {
+                use arboard::SetExtLinux;
+                set.wait()
+            };
+            set.image(data)
+        });
+
+        if let Err(err) = result {
+            tracing::error!(target: DB_LOGIC, ?err, "Failed to copy image");
+        }
+    });
 }

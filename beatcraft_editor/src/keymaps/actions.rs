@@ -1,6 +1,6 @@
-use keybinds::KeySeq;
+use keybinds::{KeySeq, Mods};
 use beatcraft_editor_proc::new_key;
-use crate::editor::App;
+use crate::editor::{App, AppState};
 use crate::keymaps::keybind::{keys, KeyAction, KeyRegistration};
 use crate::keymaps::KeymapSystem;
 
@@ -219,6 +219,17 @@ pub mod toggle {
         }
     }
 
+}
+
+new_key! { Screenshot("screenshot") settings("general", "visuals", 2) }
+impl KeyAction for Screenshot {
+    fn default_keys(&self) -> Vec<KeySeq> {
+        keys!["F2"]
+    }
+
+    fn on_press(&self, mods: Mods, app_state: &AppState) {
+        app_state.take_screenshot();
+    }
 }
 
 pub mod mesh {

@@ -3,16 +3,51 @@ use eframe::Frame;
 use egui::{ScrollArea, Ui};
 use egui_markdown::{LinkHandler, MarkdownLabel};
 use crate::editor::AppState;
+use std::sync::LazyLock;
 
-const ABOUT: &str = concat!(
-    include_str!("../../../../about.md"),
-    "\n### OFL-1.1 License: Monocraft\n\n~~~~text\n",
-    include_str!("../../../../third-party-notices/licenses/Fonts/Monocraft/LICENSE"),
-    "\n~~~~\n",
-    "\n### OFL-1.1 License: Source Code Pro\n\n~~~~text\n",
-    include_str!("../../../../third-party-notices/licenses/Fonts/SourceCodePro/LICENSE"),
-    "\n~~~~\n",
-);
+const OFL: &str = "SIL Open Font License 1.1";
+
+/// (name, url, license file) for fonts that cargo-about doesn't know about.
+const FONTS: [(&str, &str, &str); 2] = [
+    (
+        "Monocraft",
+        "https://github.com/IdreesInc/Monocraft",
+        include_str!("../../../../third-party-notices/licenses/Fonts/Monocraft/LICENSE"),
+    ),
+    (
+        "Source Code Pro",
+        "https://github.com/adobe-fonts/source-code-pro",
+        include_str!("../../../../third-party-notices/licenses/Fonts/SourceCodePro/LICENSE"),
+    ),
+];
+
+// o7 binary size
+static ABOUT: LazyLock<String> = LazyLock::new(build_about);
+
+fn build_about() -> String {
+    let mut about = include_str!("../../../../about.md").replace("\r\n", "\n");
+
+    let sections: String = FONTS
+        .iter()
+        .map(|(name, url, license)| {
+            format!("\n### {OFL}\n\nUsed by:\n\n- [{name}]({url})\n\n~~~~text\n{license}\n~~~~\n")
+        })
+        .collect();
+
+    // Bump the count in the overview list.
+    let prefix = format!("\n- {OFL} (");
+    if let Some(start) = about.find(&prefix).map(|i| i + prefix.len())
+        && let Some(len) = about[start..].find(')')
+        && let Ok(count) = about[start..start + len].parse::<usize>()
+    {
+        about.replace_range(start..start + len, &(count + FONTS.len()).to_string());
+    }
+
+    // Place the fonts before the first OFL section, or at the end if there isn't one.
+    let position = about.find(&format!("\n### {OFL}\n")).unwrap_or(about.len());
+    about.insert_str(position, &sections);
+    about
+}
 
 /// Sends Markdown link clicks to the link prompt.
 struct PromptLinks<'a>(&'a AppState);
@@ -32,7 +67,14 @@ fn license_title(license: &str, body: &str) -> String {
     let used_by = body.split("~~~~").next().unwrap_or_default();
     let crates: Vec<&str> = used_by
         .lines()
-        .filter_map(|line| line.strip_prefix("- [")?.split_whitespace().next())
+        .filter_map(|line| {
+            let label = line.strip_prefix("- [")?.split_once("](")?.0;
+            // Drop the version, if there is one. Font names can contain spaces.
+            Some(match label.rsplit_once(' ') {
+                Some((name, version)) if version.starts_with(|c: char| c.is_ascii_digit()) => name,
+                _ => label,
+            })
+        })
         .collect();
 
     if crates.is_empty() {
