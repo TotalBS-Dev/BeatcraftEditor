@@ -7,36 +7,49 @@ use regex::Matches;
 use crate::data::DB_LOGIC;
 
 pub trait MapIndexable {
-    fn get(&self, key: &str) -> Option<&f32>;
-    fn get_mut(&mut self, key: &str) -> Option<&mut f32>;
-    fn insert(&mut self, key: String, val: f32);
+    fn get(&self, key: &str) -> Option<&f64>;
+    fn get_mut(&mut self, key: &str) -> Option<&mut f64>;
+    fn insert(&mut self, key: String, val: f64);
 }
 
-impl MapIndexable for HashMap<String, f32> {
-    fn get(&self, key: &str) -> Option<&f32> {
+impl MapIndexable for HashMap<String, f64> {
+    fn get(&self, key: &str) -> Option<&f64> {
         HashMap::get(self, key)
     }
-    fn get_mut(&mut self, key: &str) -> Option<&mut f32> {
+    fn get_mut(&mut self, key: &str) -> Option<&mut f64> {
         HashMap::get_mut(self, key)
     }
-    fn insert(&mut self, key: String, val: f32) {
+    fn insert(&mut self, key: String, val: f64) {
         HashMap::insert(self, key, val);
     }
 }
 
-impl MapIndexable for IndexMap<String, f32> {
-    fn get(&self, key: &str) -> Option<&f32> {
+impl MapIndexable for IndexMap<String, f64> {
+    fn get(&self, key: &str) -> Option<&f64> {
         IndexMap::get(self, key)
     }
-    fn get_mut(&mut self, key: &str) -> Option<&mut f32> {
+    fn get_mut(&mut self, key: &str) -> Option<&mut f64> {
         IndexMap::get_mut(self, key)
     }
-    fn insert(&mut self, key: String, val: f32) {
+    fn insert(&mut self, key: String, val: f64) {
         IndexMap::insert(self, key, val);
     }
 }
 
-pub fn eval<M>(expr: &str, var_table: &mut M) -> Option<f32>
+impl MapIndexable for ahash::HashMap<String, f64> {
+    fn get(&self, key: &str) -> Option<&f64> {
+        HashMap::get(self, key)
+    }
+    fn get_mut(&mut self, key: &str) -> Option<&mut f64> {
+        HashMap::get_mut(self, key)
+    }
+    fn insert(&mut self, key: String, val: f64) {
+        HashMap::insert(self, key, val);
+    }
+    
+}
+
+pub fn eval<M>(expr: &str, var_table: &mut M) -> Option<f64>
 where
     M: MapIndexable + Debug,
 {
@@ -44,7 +57,7 @@ where
     eval_inner(expr, var_table, false)
 }
 
-pub fn eval_inner(expr: &str, var_table: &mut impl MapIndexable, is_degrees: bool) -> Option<f32> {
+pub fn eval_inner(expr: &str, var_table: &mut impl MapIndexable, is_degrees: bool) -> Option<f64> {
     let splitter = regex::Regex::new(r#"((\d*\.\d+|\d+\.\d*|\d+|\w+)|[/()*+\-%,])"#).unwrap();
 
     let mut tokens = splitter.find_iter(expr).peekable();
@@ -64,7 +77,7 @@ fn eval_expr(
     tokens: &mut PeekMatch<'_>,
     vars: &mut impl MapIndexable,
     is_degrees: bool,
-) -> Option<f32> {
+) -> Option<f64> {
     let span = tracing::debug_span!("eval-expr");
     let _guard = span.enter();
     let mut left = eval_term(tokens, vars, is_degrees)?;
@@ -95,7 +108,7 @@ fn eval_term(
     tokens: &mut PeekMatch<'_>,
     vars: &mut impl MapIndexable,
     is_degrees: bool,
-) -> Option<f32> {
+) -> Option<f64> {
     let span = tracing::debug_span!("eval-term");
     let _guard = span.enter();
     let mut left = eval_factor(tokens, vars, is_degrees)?;
@@ -133,12 +146,12 @@ fn eval_factor(
     tokens: &mut PeekMatch<'_>,
     vars: &mut impl MapIndexable,
     is_degrees: bool,
-) -> Option<f32> {
+) -> Option<f64> {
     let span = tracing::debug_span!("eval-factor");
     let _guard = span.enter();
     if let Some(token) = tokens.peek() {
         let tk = token.as_str();
-        if let Ok(val) = tk.parse::<f32>() {
+        if let Ok(val) = tk.parse::<f64>() {
             tokens.next();
             tracing::debug!(target: DB_LOGIC, "Value: {}", val);
             return Some(val);
@@ -154,12 +167,12 @@ fn eval_factor(
             "pi" => {
                 tokens.next()?;
                 tracing::debug!("Constant: pi");
-                Some(std::f32::consts::PI)
+                Some(std::f64::consts::PI)
             }
             "e" => {
                 tokens.next()?;
                 tracing::debug!("Constant: e");
-                Some(std::f32::consts::E)
+                Some(std::f64::consts::E)
             }
 
             "cos" => eval_fn(|args| Some(args.first()?.cos()), tokens, vars, is_degrees),
@@ -233,11 +246,11 @@ fn eval_factor(
 }
 
 fn eval_fn<'h>(
-    func: impl Fn(&[f32]) -> Option<f32>,
+    func: impl Fn(&[f64]) -> Option<f64>,
     tokens: &mut PeekMatch<'h>,
     vars: &mut impl MapIndexable,
     is_degrees: bool,
-) -> Option<f32> {
+) -> Option<f64> {
     let name = tokens.next()?;
     let name = name.as_str();
     let span = tracing::debug_span!("eval-fn");

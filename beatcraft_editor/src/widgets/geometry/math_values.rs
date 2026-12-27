@@ -263,7 +263,7 @@ impl<'a, 'b, 'c, 'd, T: MapIndexable> egui::Widget for MultiMathValue<'a, 'b, 'c
             let evaluated: Option<Vec<f32>> = self
                 .vars
                 .iter_mut()
-                .map(|vars| math_interpreter::eval_inner(&text, *vars, self.degrees))
+                .map(|vars| math_interpreter::eval_inner(&text, *vars, self.degrees).map(|f| f as f32))
                 .collect();
 
             if let Some(results) = evaluated {

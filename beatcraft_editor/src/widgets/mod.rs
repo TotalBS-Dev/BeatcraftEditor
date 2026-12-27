@@ -1,7 +1,6 @@
 pub mod image_card;
 pub mod bar_slider;
 pub mod tracked;
-pub mod math_values;
 pub mod section_heading;
 pub mod enum_selector;
 pub mod menubar;
@@ -9,3 +8,4 @@ pub mod main_menu;
 pub mod link_prompt;
 pub mod rich_markdown;
 pub mod keybinds;
+pub mod geometry;

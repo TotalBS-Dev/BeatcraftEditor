@@ -121,6 +121,15 @@ notification-screenshot = Took screenshot
 notification-screenshot-save = Save screenshot
 notification-screenshot-copy = Copy to clipboard
 
+## Layout sections
+section-camera-controls = Camera Controls
+
+## Mesh
+mesh-overview-section-viewport = Viewport
+mesh-overview-section-meshes = Meshes
+mesh-overview-section-mirror = Mirror
+mesh-overview-section-placements = Placements
+mesh-overview-section-spectrogram-and-fog = Spectrogram & Fog Heights
 
 ## Keybinds
 keybinds = Keybinds
