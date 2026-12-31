@@ -85,7 +85,7 @@ pub struct Lang {
     current: RwLock<(Language, LanguageIdentifier)>,
 }
 
-pub static LANG: LazyLock<Lang> = LazyLock::new(|| Lang::default());
+pub static LANG: LazyLock<Lang> = LazyLock::new(Lang::default);
 
 impl Lang {
     pub fn get(&self, key: &str) -> String {

@@ -1,4 +1,4 @@
-use egui::{pos2, vec2, Align2, Color32, Image, ImageSource, Rect, Response, Role, Sense, Stroke, StrokeKind, TextStyle, Ui, Vec2, Widget, WidgetInfo, WidgetType};
+use egui::{pos2, vec2, Align2, Color32, Image, ImageSource, Rect, Response, Role, Sense, Stroke, StrokeKind, TextStyle, Ui, Vec2, Widget, WidgetInfo};
 
 /// A banner button: a cropped image with a label over it.
 pub struct MenuButton<'a> {

@@ -6,9 +6,6 @@ use crate::editor::language::LANG;
 use crate::widgets::enum_selector::{EnumSelector, Layout};
 
 
-
-
-
 pub fn draw(ui: &mut Ui, _frame: &mut Frame, _state: Arc<AppState>) {
 
     egui::CentralPanel::default().show(ui, |ui| {

@@ -162,41 +162,41 @@ impl Default for AppData {
 impl AppData {
     /// Converts the old `recents` array into the new `recent_projects` array
     pub fn update(&mut self) {
-        if let Some(old) = &mut self.catch_all {
-            if let Some(Value::Array(recents)) = old.get("recents") {
-                tracing::debug!(target: DB_MAIN, "Updating old recents list to new format");
-                for val in recents {
-                    let Some(Value::Number(modified)) = val.get("modified") else {
-                        continue;
-                    };
-                    let Some(Value::String(path)) = val.get("path") else {
-                        continue;
-                    };
-                    let Some(Value::String(kind)) = val.get("kind") else {
-                        continue;
-                    };
-                    let Some(timestamp) = modified.as_i64() else {
-                        continue;
-                    };
-                    let Some(modified) = DateTime::from_timestamp(timestamp, 0) else {
-                        continue;
-                    };
-                    let Ok(kind) = kind.parse() else {
-                        tracing::debug!(target: DB_MAIN, "Failed to parse project kind");
-                        continue;
-                    };
-                    let path = PathBuf::from(path);
+        if let Some(old) = &mut self.catch_all
+            && let Some(Value::Array(recents)) = old.get("recents")
+        {
+            tracing::debug!(target: DB_MAIN, "Updating old recents list to new format");
+            for val in recents {
+                let Some(Value::Number(modified)) = val.get("modified") else {
+                    continue;
+                };
+                let Some(Value::String(path)) = val.get("path") else {
+                    continue;
+                };
+                let Some(Value::String(kind)) = val.get("kind") else {
+                    continue;
+                };
+                let Some(timestamp) = modified.as_i64() else {
+                    continue;
+                };
+                let Some(modified) = DateTime::from_timestamp(timestamp, 0) else {
+                    continue;
+                };
+                let Ok(kind) = kind.parse() else {
+                    tracing::debug!(target: DB_MAIN, "Failed to parse project kind");
+                    continue;
+                };
+                let path = PathBuf::from(path);
 
-                    tracing::debug!(target: DB_MAIN, ?modified, ?path, ?kind, "Updated project");
-                    self.recent_projects.push(RecentProject {
-                        modified,
-                        path,
-                        kind,
-                    })
-                }
-
-                old.remove("recents");
+                tracing::debug!(target: DB_MAIN, ?modified, ?path, ?kind, "Updated project");
+                self.recent_projects.push(RecentProject {
+                    modified,
+                    path,
+                    kind,
+                })
             }
+
+            old.remove("recents");
         }
     }
 }

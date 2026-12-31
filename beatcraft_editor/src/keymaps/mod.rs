@@ -6,7 +6,7 @@ use crate::data::DB_KEYMAP;
 use crate::editor::AppState;
 use crate::keymaps::keybind::KeyAction;
 use bitflags::bitflags;
-use egui::{Color32, Event, Id, Modifiers, PointerButton, Response, Ui, Widget};
+use egui::{Event, Id, Modifiers, PointerButton, Response, Ui};
 use keybinds::{Key, KeyInput, KeySeq, Match, Mods};
 use parking_lot::RwLock;
 use std::any::TypeId;
@@ -15,7 +15,6 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::{Debug, Display, Formatter};
 use std::hash::Hash;
 use std::ops::{BitAnd, BitOr, Deref, DerefMut, Not};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::editor::language::LANG;
@@ -356,7 +355,7 @@ fn mouse_entry(k: Key) -> Option<(PointerButton, &'static str)> {
     let Key::Char(c) = k else { return None; };
     MOUSE_KEYS.iter()
         .find_map(
-            |(b, x, l)| (*x == c).then(|| (*b, *l))
+            |(b, x, l)| (*x == c).then_some((*b, *l))
         )
 }
 
@@ -625,7 +624,7 @@ impl KeymapSystem {
         let base = self.get_keymap(name)?;
         let mut out = Vec::with_capacity(16);
 
-        for (_, km) in self.keymaps.iter() {
+        for km in self.keymaps.values() {
             if name == km.action.name() {
                 continue;
             }
@@ -652,8 +651,8 @@ impl KeymapSystem {
             return Vec::new();
         };
         self.keymaps
-            .iter()
-            .filter_map(|(_, other)| {
+            .values()
+            .filter_map(|other| {
                 let name2 = other.action.name();
                 (name2 != name)
                     .then_some((name2, other))
@@ -666,7 +665,7 @@ impl KeymapSystem {
             .map(|(other, _)| other)
             .collect()
     }
-    
+
     /// pushes a new context to the stack.
     pub fn push_ctx(&mut self, ctx: &'static str) {
         let mut context = self.context.write();

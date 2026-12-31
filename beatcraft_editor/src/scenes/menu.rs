@@ -8,15 +8,8 @@ use crate::widgets::main_menu::menu_button::MenuButton;
 use crate::widgets::section_heading::SectionHeading;
 use chrono::Local;
 use eframe::Frame;
-use egui::{Id, ImageSource, Rect, ScrollArea, Ui, UiBuilder, include_image, pos2, vec2};
+use egui::{ImageSource, Rect, ScrollArea, Ui, UiBuilder, include_image, pos2, vec2};
 use std::sync::Arc;
-
-#[derive(Clone, Copy, PartialEq, Default)]
-enum Layout {
-    #[default]
-    Tiles,
-    Sidebar,
-}
 
 /// Image, translation key, and the scene it opens.
 fn editor_entries() -> [(ImageSource<'static>, &'static str, Option<Scene>); 5] {

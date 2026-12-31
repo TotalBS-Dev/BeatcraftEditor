@@ -1,4 +1,4 @@
-use egui::{Id, Modal, Ui};
+use egui::Ui;
 use crate::data::DB_LOGIC;
 use crate::editor::App;
 use crate::editor::language::LANG;

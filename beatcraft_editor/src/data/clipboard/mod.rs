@@ -13,7 +13,7 @@ use ahash::HashMap;
 
 #[derive(Default)]
 pub struct Clipboard {
-    values: HashMap<TypeId, Box<dyn Any>>,
+    values: HashMap<TypeId, Box<dyn Any + Send + Sync>>,
 }
 
 impl Clipboard {
@@ -27,12 +27,12 @@ impl Clipboard {
     /// is better than a plain `Vec3` because then you can also have
     /// `struct Scale(Vec3);`
     /// stored at the same time.
-    pub fn set<T: Any>(&mut self, value: T) {
+    pub fn set<T: Any + Send + Sync>(&mut self, value: T) {
         let id = TypeId::of::<T>();
         self.values.insert(id, Box::new(value));
     }
     
-    pub fn get<T: Any>(&self) -> Option<&T> {
+    pub fn get<T: Any + Send + Sync>(&self) -> Option<&T> {
         let id = TypeId::of::<T>();
         self.values.get(&id)?
             .downcast_ref()

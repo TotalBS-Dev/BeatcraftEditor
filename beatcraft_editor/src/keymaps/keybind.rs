@@ -4,7 +4,7 @@ use beatcraft_editor_proc::when;
 use crate::editor::AppState;
 use crate::keymaps::{ContextCondition, KeymapSystem};
 
-pub trait NamedKey: 'static {
+pub trait NamedKey: 'static + Send + Sync {
     /// The key's ID.
     /// this is also used in the fluent translation key as `key-{name}`
     fn name(&self) -> &'static str;
@@ -100,7 +100,6 @@ macro_rules! keys {
     };
 }
 pub(crate) use keys;
-use crate::editor::status::StatusDetail;
 
 
 impl NamedKey for () {

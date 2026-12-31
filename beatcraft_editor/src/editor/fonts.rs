@@ -70,10 +70,8 @@ pub fn install(ctx: &Context) {
 /// Cheap to call whenever the setting changes.
 pub fn set_ui_font(ctx: &Context, font: UiFont) {
     ctx.all_styles_mut(|style| {
-        for (text_style, font_id) in &mut style.text_styles {
-            // if *text_style != TextStyle::Monospace {
-                font_id.family = font.family();
-            // }
+        for font_id in style.text_styles.values_mut() {
+            font_id.family = font.family();
         }
     });
 }

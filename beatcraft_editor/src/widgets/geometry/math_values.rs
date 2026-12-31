@@ -17,7 +17,7 @@ struct MathDrag<'a, T> {
 
 impl<T: MapIndexable> MathDrag<'_, T> {
     fn show(self, ui: &mut egui::Ui, current: Option<f64>) -> (egui::Response, Option<f64>) {
-        let Self { vars, speed, decimals, suffix, degrees, range } = self;
+        let Self { vars, speed, decimals, suffix, degrees: _, range } = self;
         let start = current.unwrap_or(0.0);
         let mut temp = start;
         let shown = current.map(|v| format!("{v:.decimals$}")).unwrap_or_default();
@@ -50,7 +50,7 @@ impl<T: MapIndexable> MathDrag<'_, T> {
                     typed.set(Some(None));
                     return None;
                 }
-                let result = math_interpreter::eval_inner(text, &mut **vars.borrow_mut(), degrees)?;
+                let result = math_interpreter::eval_inner(text, &mut **vars.borrow_mut())?;
                 let result = f64::from(result).clamp(min, max);
                 typed.set(Some(Some(result)));
                 Some(result)
@@ -263,7 +263,7 @@ impl<'a, 'b, 'c, 'd, T: MapIndexable> egui::Widget for MultiMathValue<'a, 'b, 'c
             let evaluated: Option<Vec<f32>> = self
                 .vars
                 .iter_mut()
-                .map(|vars| math_interpreter::eval_inner(&text, *vars, self.degrees).map(|f| f as f32))
+                .map(|vars| math_interpreter::eval_inner(&text, *vars).map(|f| f as f32))
                 .collect();
 
             if let Some(results) = evaluated {

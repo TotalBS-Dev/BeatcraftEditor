@@ -8,7 +8,7 @@ use crate::keymaps::keybind::KeyAction;
 use egui::Id;
 use egui_extras::{Column, TableBuilder};
 
-use KeybindGroupPosition::{Full, Left, NewLeft, NewRight, Right};
+use KeybindGroupPosition::{Full, Left, NewLeft, Right};
 use crate::widgets::bar_slider::BarSlider;
 use crate::widgets::rich_markdown::rich_md;
 
@@ -122,6 +122,12 @@ pub struct ModifiableKeybind {
 }
 
 inventory::collect!(ModifiableKeybind);
+
+impl Default for KeybindSettingsLayout {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl KeybindSettingsLayout {
     pub fn new() -> Self {

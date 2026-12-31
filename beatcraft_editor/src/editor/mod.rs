@@ -6,7 +6,7 @@ pub mod fonts;
 
 use std::borrow::Cow;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use beatcraft_audiolib::{AudioSystem, NativeOpenAL};
 use beatsaver_api::BeatSaverAPI;
@@ -29,6 +29,10 @@ pub struct DebugState {
     pub show_info: bool,
 }
 
+thread_local! {
+    pub static AUDIO_SYSTEM: LazyLock<RwLock<AudioSystem<NativeOpenAL>>> = LazyLock::new(|| RwLock::new(AudioSystem::new().expect("Failed to initialize audio engine")));
+}
+
 /// Holds all mutable state that the app uses.
 /// individual fields have varying lock types
 /// so that sharing the state is easier.
@@ -36,7 +40,6 @@ pub struct AppState {
     pub debug: RwLock<DebugState>,
     pub scene: RwLock<Scene>,
     pub status: Arc<RwLock<Status>>,
-    pub audio_system: RwLock<AudioSystem<NativeOpenAL>>,
     pub audio_volume: RwLock<f32>,
     pub recent_projects: RwLock<Vec<RecentProject>>,
     pub beatsaver_api: RwLock<BeatSaverAPI>,
@@ -51,7 +54,16 @@ pub struct AppState {
     pub config_extras: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
+const _: () = const {
+    const fn assert_send_sync<T: Send + Sync>() {}
+    assert_send_sync::<DebugState>();
+    assert_send_sync::<Scene>();
+    assert_send_sync::<Status>();
+    assert_send_sync::<KeybindSettingsLayout>();
+};
+
 impl AppState {
+    #[allow(clippy::too_many_arguments)]
     fn new(
         title: String,
         recent_projects: Vec<RecentProject>,
@@ -67,7 +79,6 @@ impl AppState {
             debug: Default::default(),
             scene: Default::default(),
             status: Arc::new(RwLock::new(Status::new(title))),
-            audio_system: RwLock::new(AudioSystem::new().expect("Failed to initialize audio engine")),
             audio_volume: RwLock::new(audio_volume),
             recent_projects: RwLock::new(recent_projects),
             beatsaver_api: RwLock::new(beatsaver_api),
@@ -109,7 +120,7 @@ pub struct App {
 
 
 impl App {
-    pub fn new(cc: &CreationContext, file: Option<PathBuf>) -> Self {
+    pub fn new(cc: &CreationContext, _file: Option<PathBuf>) -> Self {
 
         egui_extras::install_image_loaders(&cc.egui_ctx);
         fonts::install(&cc.egui_ctx);
@@ -159,7 +170,7 @@ impl App {
 
         let (audio_backend_data, audio_backend) = {
             let audio_backend = self.state.audio_download_data.read();
-            (audio_backend.data.clone(), audio_backend.backend.clone())
+            (audio_backend.data.clone(), audio_backend.backend)
         };
 
         let config = AppData {
@@ -178,7 +189,7 @@ impl App {
         save_app_data(&config)
     }
 
-    fn draw_top_bar(&mut self, ui: &mut Ui, frame: &mut Frame) {
+    fn draw_top_bar(&mut self, ui: &mut Ui, _frame: &mut Frame) {
 
         egui::Panel::top("top_bar")
             .exact_size(30.)
@@ -216,7 +227,9 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, frame: &mut Frame) {
         self.keymaps.poll_held(ui.ctx());
-        self.state.audio_system.write().update();
+        AUDIO_SYSTEM.with(|audio_sys| {
+            audio_sys.write().update();
+        });
 
         while let Ok(image) = self.screenshots.1.try_recv() {
             let notification = ScreenshotNotification::new(ui.ctx(), image);

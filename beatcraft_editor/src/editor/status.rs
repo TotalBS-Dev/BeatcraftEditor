@@ -53,7 +53,7 @@ pub enum NotificationState {
     Collapsed,
 }
 
-pub trait Notification: 'static {
+pub trait Notification: 'static + Send + Sync {
     /// Should render the notification header whether the notification
     /// is collapsed or expanded.
     fn title(&self, notif_state: NotificationState, ui: &mut Ui, state: &AppState);

@@ -227,7 +227,7 @@ impl KeyAction for Screenshot {
         keys!["F2"]
     }
 
-    fn on_press(&self, mods: Mods, app_state: &AppState) {
+    fn on_press(&self, _mods: Mods, app_state: &AppState) {
         app_state.take_screenshot();
     }
 }
