@@ -11,13 +11,13 @@ struct MathDrag<'a, T> {
     speed: f64,
     decimals: usize,
     suffix: Option<&'a str>,
-    degrees: bool,
+    _degrees: bool,
     range: RangeInclusive<f64>,
 }
 
 impl<T: MapIndexable> MathDrag<'_, T> {
     fn show(self, ui: &mut egui::Ui, current: Option<f64>) -> (egui::Response, Option<f64>) {
-        let Self { vars, speed, decimals, suffix, degrees: _, range } = self;
+        let Self { vars, speed, decimals, suffix, _degrees: _, range } = self;
         let start = current.unwrap_or(0.0);
         let mut temp = start;
         let shown = current.map(|v| format!("{v:.decimals$}")).unwrap_or_default();
@@ -50,8 +50,8 @@ impl<T: MapIndexable> MathDrag<'_, T> {
                     typed.set(Some(None));
                     return None;
                 }
-                let result = math_interpreter::eval_inner(text, &mut **vars.borrow_mut())?;
-                let result = f64::from(result).clamp(min, max);
+                let result = math_interpreter::eval_inner(text, &mut **vars.borrow_mut())?
+                    .clamp(min, max);
                 typed.set(Some(Some(result)));
                 Some(result)
             });
@@ -105,7 +105,7 @@ impl<T: MapIndexable> egui::Widget for MathDragValue<'_, T> {
             speed: self.speed,
             decimals: self.max_decimals,
             suffix: self.suffix,
-            degrees: self.degrees,
+            _degrees: self.degrees,
             range: f64::from(f32::MIN)..=f64::from(f32::MAX),
         };
         let (mut response, new) = drag.show(ui, Some(f64::from(*self.value)));
@@ -167,7 +167,7 @@ impl<T: MapIndexable> egui::Widget for MathDragValueOpt<'_, f32, T> {
             speed: f64::from(self.speed),
             decimals: self.max_decimals,
             suffix: self.suffix,
-            degrees: self.degrees,
+            _degrees: self.degrees,
             range: f64::from(f32::MIN)..=f64::from(f32::MAX),
         };
         let (mut response, new) = drag.show(ui, self.value.map(f64::from));
@@ -187,7 +187,7 @@ impl<T: MapIndexable> egui::Widget for MathDragValueOpt<'_, u32, T> {
             speed: f64::from(self.speed),
             decimals: 0,
             suffix: self.suffix,
-            degrees: self.degrees,
+            _degrees: self.degrees,
             range: 0.0..=f64::from(u32::MAX),
         };
         let (mut response, new) = drag.show(ui, self.value.map(f64::from));
